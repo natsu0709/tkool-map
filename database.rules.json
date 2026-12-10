@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "ws": {
+      "$ws": {
+        ".read": "$ws.length >= 6",
+        ".write": "$ws.length >= 6"
+      }
+    }
+  }
+}
