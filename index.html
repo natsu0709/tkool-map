@@ -756,7 +756,7 @@ function showCell(k){const c=st.cur;if(!inMap(k))return;const p=[];for(const l o
 /* ---------- マップの描画 ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d'),stage=$('#stage');let W=0,H=0,dpr=1,raf=0,chk=null;
 const need=()=>{if(!raf)raf=requestAnimationFrame(draw)};
-const roCv=new ResizeObserver(()=>{const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;const first=!W;W=r.width;H=r.height;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));if(first)fit();need()});roCv.observe(cv);
+const roCv=new ResizeObserver(()=>{const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;const first=!W;W=r.width;H=r.height;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));if(first)fit();else{if(st.cur&&st.zoom<fitZ())fit();clampView()}need()});roCv.observe(cv);
 function blocked(c,i){for(const l of['g','b','d']){const id=c.L[l][i];if(id&&!tinfo(id).p)return true}return false}
 function label(g,txt,x,y,col){g.font='700 11px "M PLUS Rounded 1c",sans-serif';const w=g.measureText(txt).width+10;g.fillStyle=col||'rgba(25,27,33,.82)';g.beginPath();g.roundRect(x-w/2,y-15,w,15,7);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y-7.5)}
 function drawCursor(g,x,y,col,name,sz){const s=sz/100;g.save();g.translate(x,y);g.scale(s,s);T(g,col,[0,0,4,16,8,10,15,9]);g.strokeStyle='#fff';g.lineWidth=1.4;g.stroke();g.restore();
@@ -819,8 +819,8 @@ cv.addEventListener('pointermove',e=>{const p=pos(e);if(ptr.has(e.pointerId))ptr
  if(st.cur)sendPresence({x:Math.round(k.fx*100)/100,y:Math.round(k.fy*100)/100});
  const hv=st.hover;st.hover=k;if(!hv||hv.x!==k.x||hv.y!==k.y)need();
  if(!drag)return;
- if(drag.type==='pinch'){if(ptr.size<2)return;const[a,b]=[...ptr.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=clamp(drag.z*d/drag.d,.15,5),cx=(drag.mx-drag.ox)/(S*drag.z),cy=(drag.my-drag.oy)/(S*drag.z);st.zoom=z;st.ox=mx-cx*S*z;st.oy=my-cy*S*z;updZoom();need()}
- else if(drag.type==='pan'){st.ox=drag.ox+p.x-drag.x;st.oy=drag.oy+p.y-drag.y;need()}
+ if(drag.type==='pinch'){if(ptr.size<2)return;const[a,b]=[...ptr.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=clamp(drag.z*d/drag.d,fitZ(),5),cx=(drag.mx-drag.ox)/(S*drag.z),cy=(drag.my-drag.oy)/(S*drag.z);st.zoom=z;st.ox=mx-cx*S*z;st.oy=my-cy*S*z;clampView();updZoom();need()}
+ else if(drag.type==='pan'){st.ox=drag.ox+p.x-drag.x;st.oy=drag.oy+p.y-drag.y;clampView();need()}
  else if(drag.type==='pen'||drag.type==='erase'){if(k.x!==drag.last.x||k.y!==drag.last.y){if(drag.grp){const src=timg(st.sel),gw=src.width/S,gh=src.height/S;if(Math.abs(k.x-drag.last.x)>=gw||Math.abs(k.y-drag.last.y)>=gh){paint(k);drag.last=k}}else{line(drag.last,k,q=>drag.type==='pen'?paint(q):erase(q));drag.last=k}}}
  else if(drag.type==='rect'||drag.type==='move'){drag.b=k;need()}});
 const up=e=>{flushPend(e.pointerId);ptr.delete(e.pointerId);if(!ptr.size)gLock=false;if(!drag)return;const d=drag;if(d.type==='pinch'){if(ptr.size<2)drag=null;return}drag=null;stage.classList.toggle('grab',space);
@@ -830,8 +830,10 @@ const up=e=>{flushPend(e.pointerId);ptr.delete(e.pointerId);if(!ptr.size)gLock=f
  need()};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',()=>{if(drag)return;st.hover=null;need();sendPresence({x:null,y:null})});
-cv.addEventListener('wheel',e=>{e.preventDefault();if(st.play)return;const p=pos(e);if(e.ctrlKey||e.metaKey)zoomAt(st.zoom*Math.exp(-e.deltaY*.01),p.x,p.y);else{st.ox-=e.shiftKey?e.deltaY:e.deltaX;st.oy-=e.shiftKey?0:e.deltaY;need()}},{passive:false});
-function zoomAt(z,px=W/2,py=H/2){z=clamp(z,.15,5);const cx=(px-st.ox)/(S*st.zoom),cy=(py-st.oy)/(S*st.zoom);st.zoom=z;st.ox=px-cx*S*z;st.oy=py-cy*S*z;updZoom();need()}
+cv.addEventListener('wheel',e=>{e.preventDefault();if(st.play)return;const p=pos(e);if(e.ctrlKey||e.metaKey)zoomAt(st.zoom*Math.exp(-e.deltaY*.01),p.x,p.y);else{st.ox-=e.shiftKey?e.deltaY:e.deltaX;st.oy-=e.shiftKey?0:e.deltaY;clampView();need()}},{passive:false});
+function fitZ(){const c=st.cur;return c&&W?clamp(Math.min((W-60)/(c.w*S),(H-60)/(c.h*S)),.15,2.5):1}
+function clampView(){const c=st.cur;if(!c||st.play||!W)return;const ts=S*st.zoom,mw=c.w*ts,mh=c.h*ts,m=40;st.ox=mw+2*m<=W?(W-mw)/2:clamp(st.ox,W-mw-m,m);st.oy=mh+2*m<=H?(H-mh)/2:clamp(st.oy,H-mh-m,m)}
+function zoomAt(z,px=W/2,py=H/2){z=clamp(z,fitZ(),5);const cx=(px-st.ox)/(S*st.zoom),cy=(py-st.oy)/(S*st.zoom);st.zoom=z;st.ox=px-cx*S*z;st.oy=py-cy*S*z;clampView();updZoom();need()}
 function fit(){const c=st.cur;if(!c||!W)return;const z=clamp(Math.min((W-60)/(c.w*S),(H-60)/(c.h*S)),.15,2.5);st.zoom=z;st.ox=(W-c.w*S*z)/2;st.oy=(H-c.h*S*z)/2;updZoom();need()}
 function updZoom(){$('#zl').textContent=Math.round(st.zoom*100)+'%'}
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]'))return;if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(st.play){playKey(e,true);return}const k=e.key.toLowerCase();if(k==='p'&&!e.ctrlKey&&!e.metaKey){playStart();return}
@@ -988,7 +990,9 @@ new ResizeObserver(()=>{const r=pcv.getBoundingClientRect();if(!r.width)return;p
 function rebuildImg(){img=mk(pe.W,pe.H);const g=img.getContext('2d'),im=g.createImageData(pe.W,pe.H),D=im.data;for(let i=0;i<pe.d.length;i++){const u=pe.d[i];if(!u)continue;D[i*4]=u>>>24;D[i*4+1]=(u>>>16)&255;D[i*4+2]=(u>>>8)&255;D[i*4+3]=u&255}g.putImageData(im,0,0)}
 function setPx(x,y,u){if(x<0||y<0||x>=pe.W||y>=pe.H)return;const i=y*pe.W+x;if(pe.d[i]===u)return;pe.d[i]=u;const g=img.getContext('2d');g.clearRect(x,y,1,1);if(u){g.fillStyle=u2hex(u);g.fillRect(x,y,1,1)}}
 function peFit(){if(!PW)return;pe.z=clamp(Math.floor(Math.min((PW-30)/pe.W,(PH-30)/pe.H)*10)/10,1,60);pe.px=(PW-pe.W*pe.z)/2;pe.py=(PH-pe.H*pe.z)/2;peNeed()}
-function peZoom(z,x=PW/2,y=PH/2){z=clamp(z,1,60);const cx=(x-pe.px)/pe.z,cy=(y-pe.py)/pe.z;pe.z=z;pe.px=x-cx*z;pe.py=y-cy*z;peNeed()}
+function peFitZ(){return PW?clamp(Math.floor(Math.min((PW-30)/pe.W,(PH-30)/pe.H)*10)/10,1,60):1}
+function peClamp(){if(!PW)return;const w=pe.W*pe.z,h=pe.H*pe.z,m=30;pe.px=w+2*m<=PW?(PW-w)/2:clamp(pe.px,PW-w-m,m);pe.py=h+2*m<=PH?(PH-h)/2:clamp(pe.py,PH-h-m,m)}
+function peZoom(z,x=PW/2,y=PH/2){z=clamp(z,peFitZ(),60);const cx=(x-pe.px)/pe.z,cy=(y-pe.py)/pe.z;pe.z=z;pe.px=x-cx*z;pe.py=y-cy*z;peClamp();peNeed()}
 function peDraw(){pRaf=0;const g=pctx;g.setTransform(pdpr,0,0,pdpr,0,0);g.clearRect(0,0,PW,PH);const z=pe.z,X=pe.px,Y=pe.py,w=pe.W*z,h=pe.H*z;g.imageSmoothingEnabled=false;
  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(X+4,Y+6,w,h);
  if(pe.under==='checker'){if(!pChk){const k=mk(16),kg=k.getContext('2d');R(kg,'#f6f7f9',0,0,16,16);R(kg,'#e4e6ec',0,0,8,8);R(kg,'#e4e6ec',8,8,8,8);pChk=g.createPattern(k,'repeat')}g.fillStyle=pChk;g.fillRect(X,Y,w,h)}
@@ -1078,13 +1082,13 @@ function pStart(e,p){
  peHist();pe.snap=pe.d.slice();pe.a=k;pe.last=k;pe.down={t};if(t!=='eraser')addMyColor(u2hex(curU()));
  if(t==='fill'){pfill(k);pe.down=null;renderSw()}else if(t==='pen'||t==='eraser')plot(k.x,k.y,t==='eraser');peNeed()}
 pcv.addEventListener('pointermove',e=>{const p=ppos(e);if(pptr.has(e.pointerId))pptr.set(e.pointerId,p);if(ppend&&ppend.id===e.pointerId&&Math.hypot(p.x-ppend.p.x,p.y-ppend.p.y)>8)pFlush(e.pointerId);const k=pcell(p);pe.hover=e.pointerType==='touch'?null:k;const d=pe.down;
- if(d&&d.pinch){if(pptr.size<2)return;const[a,b]=[...pptr.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=clamp(d.z*dd/d.d,1,60),cx=(d.mx-d.px)/d.z,cy=(d.my-d.py)/d.z;pe.z=z;pe.px=mx-cx*z;pe.py=my-cy*z}
- else if(d&&d.pan){pe.px=d.px+p.x-d.x;pe.py=d.py+p.y-d.y}
+ if(d&&d.pinch){if(pptr.size<2)return;const[a,b]=[...pptr.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=clamp(d.z*dd/d.d,peFitZ(),60),cx=(d.mx-d.px)/d.z,cy=(d.my-d.py)/d.z;pe.z=z;pe.px=mx-cx*z;pe.py=my-cy*z;peClamp()}
+ else if(d&&d.pan){pe.px=d.px+p.x-d.x;pe.py=d.py+p.y-d.y;peClamp()}
  else if(d){const t=d.t;if(t==='pen'||t==='eraser'){pline(pe.last,k,(x,y)=>plot(x,y,t==='eraser'));pe.last=k}else if(t==='line'){restore(pe.snap.slice());pline(pe.a,k,(x,y)=>plot(x,y,false))}else if(t==='rect'||t==='rectf'){restore(pe.snap.slice());prect(pe.a,k,t==='rectf')}}
  peNeed()});
 const pUp=e=>{pFlush(e.pointerId);pptr.delete(e.pointerId);if(!pptr.size)pLock=false;if(pe.down){if(pe.down.pinch){if(pptr.size<2)pe.down=null;return}const was=!pe.down.pan;pe.down=null;pvw.classList.toggle('grab',pe.space);if(was)renderSw()}};pcv.addEventListener('pointerup',pUp);pcv.addEventListener('pointercancel',pUp);
 pcv.addEventListener('pointerleave',()=>{pe.hover=null;peNeed()});
-pcv.addEventListener('wheel',e=>{e.preventDefault();const p=ppos(e);if(e.ctrlKey||e.metaKey)peZoom(pe.z*Math.exp(-e.deltaY*.01),p.x,p.y);else{pe.px-=e.shiftKey?e.deltaY:e.deltaX;pe.py-=e.shiftKey?0:e.deltaY;peNeed()}},{passive:false});
+pcv.addEventListener('wheel',e=>{e.preventDefault();const p=ppos(e);if(e.ctrlKey||e.metaKey)peZoom(pe.z*Math.exp(-e.deltaY*.01),p.x,p.y);else{pe.px-=e.shiftKey?e.deltaY:e.deltaX;pe.py-=e.shiftKey?0:e.deltaY;peClamp();peNeed()}},{passive:false});
 $('#ptools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pt)peTool(b.dataset.pt);else if(b.dataset.tr)transform(b.dataset.tr)});
 function transform(k){const W=pe.W,H=pe.H,d=pe.d;if(k==='rot'&&W!==H)return toast('回転は正方形の絵だけできます');peHist();const nd=new Uint32Array(W*H);
  if(k!=='clr')for(let y=0;y<H;y++)for(let x=0;x<W;x++){let X=x,Y=y;if(k==='fh')X=W-1-x;else if(k==='fv')Y=H-1-y;else if(k==='rot'){X=W-1-y;Y=x}else if(k==='sl')X=(x-1+W)%W;else if(k==='sr')X=(x+1)%W;else if(k==='su')Y=(y-1+H)%H;else if(k==='sd')Y=(y+1)%H;nd[Y*W+X]=d[y*W+x]}
