@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>マップ配置ツール</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap">
@@ -79,7 +79,7 @@ header{display:flex;align-items:center;gap:10px 12px;padding:8px 14px;background
 </style>
 <header>
   <div class="logo"><i>▦</i>マップ配置ツール</div>
-  <button class="mbtn" id="hMap" title="マップ一覧を開く"><em id="hScene">シーン</em><span id="hMapName">マップ未選択</span><small id="hMapSize"></small></button>
+  <button class="mbtn" id="hMap" title="マップ一覧を開く"><em id="hScene" hidden></em><span id="hMapName">マップ未選択</span><small id="hMapSize"></small></button>
   <span class="sp"></span>
   <div id="peers"></div>
   <div class="pill" id="pill"><b></b><span id="pillT">準備中…</span></div>
@@ -122,18 +122,20 @@ main{display:grid;grid-template-columns:62px minmax(0,1fr) 330px;min-height:0}
     <div class="tsep"></div>
     <button class="tb" id="bUndo" title="元に戻す (Ctrl+Z)" disabled><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5"/><path d="M4 11h10a6 6 0 010 12h-3"/></svg></button>
     <button class="tb" id="bRedo" title="やり直し (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a6 6 0 000 12h3"/></svg></button>
-    <div class="tsep"></div>
-    <button class="tb" id="bZin" title="拡大 (+)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M8 10.5h5M10.5 8v5"/></svg></button>
-    <span class="zl" id="zl">100%</span>
-    <button class="tb" id="bZout" title="縮小 (-)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M8 10.5h5"/></svg></button>
-    <button class="tb" id="bFit" title="全体を表示 (0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
-    <div class="tsep"></div>
-    <button class="tb on" id="bGrid" title="マス目を表示"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg></button>
-    <button class="tb" id="bPass" title="通れない所を赤く表示"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg></button>
+    <button class="tb sheetb" id="bSheet" title="パーツをえらぶ"><canvas id="selThumb" width="32" height="32"></canvas><span>パーツ</span></button>
   </nav>
 
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
+    <div class="zbar" id="zbar">
+    <button class="tb" id="bZin" title="拡大 (+)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M8 10.5h5M10.5 8v5"/></svg></button>
+    <span class="zl" id="zl">100%</span>
+    <button class="tb" id="bZout" title="縮小 (-)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M8 10.5h5"/></svg></button>
+    <button class="tb" id="bFit" title="全体を表示 (0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <span class="zsep"></span>
+    <button class="tb on" id="bGrid" title="マス目を表示"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg></button>
+    <button class="tb" id="bPass" title="通れない所を赤く表示"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg></button>
+    </div>
     <div class="banner" id="banner" hidden></div>
     <div class="empty" id="empty"><div><h2 id="emT">準備中…</h2><p class="mute" id="emP">少し待ってね</p><div id="emAct" style="display:flex;flex-direction:column;gap:10px;align-items:center"></div></div></div>
     <div class="hint" id="hint">ドラッグで描く・スペース＋ドラッグで移動・Ctrl＋ホイールで拡大</div>
@@ -215,18 +217,18 @@ textarea.code{width:100%;height:140px;font:11px/1.4 ui-monospace,monospace;borde
       <button class="tab on" data-p="parts">パーツ</button>
       <button class="tab" data-p="maps">シーン・マップ</button>
       <button class="tab" data-p="claude">Claudeへ</button>
+      <button class="tab sheetx" id="sheetX" title="閉じる">✕</button>
     </div>
     <div class="pbody" id="p-parts">
       <div class="chips" id="cats"></div>
       <div class="tgrid" id="pal"></div>
-      <div class="selbox" id="selbox"></div>
-      <h3>ペンの太さ</h3>
-      <div class="seg" id="brush"><button data-b="1" class="on">1マス</button><button data-b="2">2マス</button><button data-b="3">3マス</button></div>
-      <h3>消しゴムで消すもの</h3>
-      <div class="seg" id="eraseL"><button data-l="auto" class="on">一番上</button><button data-l="g">地面</button><button data-l="b">建物</button><button data-l="d">小物</button><button data-l="e">人物等</button></div>
-      <h3>表示する層</h3>
-      <div class="lrow" id="layers"><button class="lv" data-l="g">地面</button><button class="lv" data-l="b">建物</button><button class="lv" data-l="d">小物</button><button class="lv" data-l="e">人物等</button></div>
-      <p class="mute" id="cellInfo" style="font-size:12px;margin-top:12px"></p>
+      <div class="pfoot">
+        <div class="selbox" id="selbox"></div>
+        <div class="frow"><span>太さ</span><div class="seg" id="brush"><button data-b="1" class="on">1マス</button><button data-b="2">2マス</button><button data-b="3">3マス</button></div></div>
+        <div class="frow"><span>消す</span><div class="seg" id="eraseL"><button data-l="auto" class="on">一番上</button><button data-l="g">地面</button><button data-l="b">建物</button><button data-l="d">小物</button><button data-l="e">人物等</button></div></div>
+        <div class="frow"><span>表示</span><div class="lrow" id="layers"><button class="lv" data-l="g">地面</button><button class="lv" data-l="b">建物</button><button class="lv" data-l="d">小物</button><button class="lv" data-l="e">人物等</button></div></div>
+        <p class="mute" id="cellInfo" style="font-size:11.5px;margin:0;min-height:1em"></p>
+      </div>
     </div>
     <div class="pbody" id="p-maps" hidden>
       <div class="chips" id="sceneChips"></div>
@@ -328,26 +330,32 @@ input[type=range]{accent-color:var(--ac)}
 </form></dialog>
 
 <style>
-#dPix{width:min(1280px,98vw);max-height:97dvh}
-.pix{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:16px 18px;max-height:97dvh;overflow:auto}
-.pix h2{margin:0 0 8px;font-size:19px}
-.ptools{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;align-items:center}
-.ptools .tb{width:38px;height:36px;background:var(--pn2)}
+#dPix{width:98vw;height:96dvh;max-width:none;max-height:none}
+.pix{display:grid;grid-template-columns:86px minmax(0,1fr) 262px 282px;grid-template-rows:auto minmax(0,1fr);gap:10px 12px;padding:12px 14px;height:100%;overflow:hidden}
+.phead{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:36px}
+.phead h2{margin:0;font-size:18px;white-space:nowrap}
+.ptools{display:grid;grid-template-columns:repeat(2,38px);gap:4px;align-content:start;overflow:auto}
+.ptools .tb{width:38px;height:34px;background:var(--pn2)}
 .ptools .tb.on{background:var(--acs)}
-.ptools .tsep{width:1px;height:26px;margin:0 3px}
-.pvw{position:relative;height:min(72dvh,720px);min-height:320px;border-radius:12px;overflow:hidden;background:var(--desk);touch-action:none;cursor:crosshair}
+.pbr{grid-column:1/-1;display:flex!important;flex-direction:row!important;align-items:center;gap:4px;font-size:11px!important}
+.pbr select{padding:3px 4px!important;font-size:13px!important}
+.pmain{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+.pvw{position:relative;flex:1;min-height:200px;border-radius:12px;overflow:hidden;background:var(--desk);touch-action:none;cursor:crosshair}
 .pvw.grab{cursor:grabbing}
 #pcv{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pinfo{position:absolute;left:10px;bottom:8px;font-size:12px;background:color-mix(in srgb,var(--pn) 88%,transparent);padding:4px 10px;border-radius:999px;color:var(--mu);pointer-events:none}
-.pside{display:flex;flex-direction:column;gap:11px}
-.pside h3{margin:0;font-size:12px;color:var(--mu)}
+.pinfo{position:absolute;left:10px;bottom:8px;font-size:12px;background:color-mix(in srgb,var(--pn) 88%,transparent);padding:4px 10px;border-radius:999px;color:var(--mu);pointer-events:none;max-width:calc(100% - 20px)}
+.pcol{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;padding-right:2px}
+.pcol h3{margin:0;font-size:11.5px;color:var(--mu)}
 .colrow{display:flex;gap:10px;align-items:center}
-.colrow input[type=color]{width:52px;height:44px;border:0;padding:0;background:none;border-radius:10px}
-.pv{display:flex;gap:12px;align-items:flex-end}
+.pv{display:flex;gap:10px;align-items:flex-end}
 .pv canvas{image-rendering:pixelated;border-radius:6px;box-shadow:0 0 0 1px var(--ln);background:repeating-conic-gradient(#dfe2e8 0 25%,#f2f3f6 0 50%) 0 0/8px 8px}
 .inl{display:flex;gap:6px}
-.row3{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr);gap:8px}
-@media(max-width:900px){.pix{grid-template-columns:1fr}.pvw{height:60dvh}}
+.row3{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr);gap:6px}
+.pix .sw{gap:2px}
+.pix .dlg2 input,.pix select{padding:6px 8px}
+.pcol label{font-size:11.5px!important}
+.pcol input:not([type=checkbox]):not([type=range]),.pcol select{font-size:14px!important;padding:5px 8px!important}
+.pset .acts{margin-top:auto;padding-top:4px}
 #dPix.char .tonly{display:none!important}
 #dPix:not(.char) .conly{display:none!important}
 .lchip{display:inline-flex;align-items:center;border:1px solid var(--ln);border-radius:999px;background:var(--pn);overflow:hidden}
@@ -355,14 +363,36 @@ input[type=range]{accent-color:var(--ac)}
 .lchip.on{background:var(--ink);border-color:var(--ink)}.lchip.on button{color:var(--pn)}
 .lchip .eye{padding:4px 8px 4px 2px;font-size:11px}
 #cDir button:disabled{opacity:.4}
-.onion{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--pn2);border-radius:10px;padding:5px 10px}
+.onion{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--pn2);border-radius:10px;padding:4px 10px}
 .onion select{width:auto!important;padding:3px 6px!important;font-size:13px!important}
-.onion input[type=range]{width:110px}
+.onion input[type=range]{width:100px}
+.xbtn{border:0;background:var(--pn2);border-radius:999px;width:36px;height:36px;font-size:18px;color:var(--mu)}
+@media(max-width:900px){
+ #dPix{width:100vw;height:100dvh;border-radius:0}
+ .pix{display:flex;flex-direction:column;overflow:auto;padding:10px;gap:10px}
+ .pix>*{flex:none}
+ .phead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .phead h2{grid-column:1}
+ .phead .xbtn{grid-column:2;grid-row:1}
+ .phead #cDir,.phead #cLayers{grid-column:1/-1}
+ .phead .sp{display:none}
+ .ptools{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:42px;overflow-x:auto;overflow-y:hidden;height:50px;min-height:50px;padding-bottom:4px}
+ .ptools .tb{width:42px;height:42px}
+ .pbr{grid-column:auto;grid-row:1}
+ .pvw{flex:none;height:56dvh}
+ .pcol,.pmain{overflow:visible;min-height:auto}
+ .pix{grid-auto-rows:auto}
+}
 </style>
 <dialog id="dPix"><form class="pix dlg2" method="dialog">
-  <div>
+  <div class="phead">
     <h2 id="pTitle">ドット絵を描く</h2>
-    <div class="ptools" id="ptools">
+    <div class="seg conly" id="cDir"><button type="button" data-d="down" class="on">下向き</button><button type="button" data-d="left">左向き</button><button type="button" data-d="right">右向き</button><button type="button" data-d="up">上向き</button></div>
+    <div class="chips conly" id="cLayers"></div>
+    <span class="sp"></span>
+    <button class="xbtn" value="cancel" title="閉じる">✕</button>
+  </div>
+  <div class="ptools" id="ptools">
       <button type="button" class="tb on" data-pt="pen" title="ペン (B)"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg></button>
       <button type="button" class="tb" data-pt="eraser" title="透明にする消しゴム (E)／右クリック"><svg viewBox="0 0 24 24"><path d="M9 20h11"/><path d="M4 15l9-9 6 6-7 8H9z"/></svg></button>
       <button type="button" class="tb" data-pt="fill" title="塗りつぶし (G)"><svg viewBox="0 0 24 24"><path d="M5 11l6-6 7 7-6 6z"/><path d="M20 15c0 2 1 2.6 1 3.7a1 1 0 01-2 0c0-1.1 1-1.7 1-3.7z"/></svg></button>
@@ -371,18 +401,18 @@ input[type=range]{accent-color:var(--ac)}
       <button type="button" class="tb" data-pt="rect" title="四角 (U)"><svg viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="1"/></svg></button>
       <button type="button" class="tb" data-pt="rectf" title="四角（塗り）"><svg viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="1" fill="currentColor"/></svg></button>
       <button type="button" class="tb" data-pt="hand" title="手のひら（スペース＋ドラッグでも動かせます）"><svg viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 013 0v5"/><path d="M11 11V4.5a1.5 1.5 0 013 0V11"/><path d="M14 11V6a1.5 1.5 0 013 0v8c0 4-2.7 7-6 7-2.6 0-4.3-1.6-5.4-3.8L4 14a1.5 1.5 0 012.6-1.5L8 15"/></svg></button>
-      <span class="tsep"></span>
-      <span class="inl" style="align-items:center;gap:4px" title="ペンの太さ"><span class="mute" style="font-size:11px">太さ</span><select id="pBr" style="width:auto;padding:4px 6px;font-size:13px"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></span>
+      
+      <label class="pbr" title="ペンの太さ">太さ<select id="pBr"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
       <button type="button" class="tb" id="pMir" title="左右対称に描く (M)"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 12l5 5zM15 7l5 5-5 5z"/></svg></button>
       <button type="button" class="tb on" id="pGrid" title="ドットのマス目"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg></button>
-      <span class="tsep"></span>
+      
       <button type="button" class="tb" id="pUndo" title="元に戻す (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5"/><path d="M4 11h10a6 6 0 010 12h-3"/></svg></button>
       <button type="button" class="tb" id="pRedo" title="やり直し"><svg viewBox="0 0 24 24"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a6 6 0 000 12h3"/></svg></button>
-      <span class="tsep"></span>
+      
       <button type="button" class="tb" id="pZin" title="拡大">＋</button>
       <button type="button" class="tb" id="pZout" title="縮小">−</button>
       <button type="button" class="tb" id="pFit" title="全体を表示"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
-      <span class="tsep"></span>
+      
       <button type="button" class="tb" data-tr="fh" title="左右反転"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7L3 12l5 5M16 7l5 5-5 5"/></svg></button>
       <button type="button" class="tb" data-tr="fv" title="上下反転"><svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg></button>
       <button type="button" class="tb" data-tr="rot" title="右に90°回転（正方形の時だけ）"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2"/><path d="M20 4v5h-5"/></svg></button>
@@ -392,70 +422,104 @@ input[type=range]{accent-color:var(--ac)}
       <button type="button" class="tb" data-tr="sd" title="1ドット下へずらす">↓</button>
       <button type="button" class="tb" data-tr="clr" title="全部消す">✕</button>
     </div>
-    <div class="conly" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
-      <div class="seg" id="cDir"><button type="button" data-d="down" class="on">下向き</button><button type="button" data-d="left">左向き</button><button type="button" data-d="right">右向き</button><button type="button" data-d="up">上向き</button></div>
-      <div class="chips" id="cLayers"></div>
-      <div class="onion"><label class="ck" style="font-size:13px!important"><input type="checkbox" id="oOn" checked>ほかの向きを重ねて表示</label><select id="oDir"></select><span class="mute" style="font-size:12px">濃さ</span><input type="range" id="oAl" min="10" max="90" step="5" value="35"><span id="oAlT" style="font-size:12px;width:34px">35%</span><button type="button" class="sbtn" id="oCopy" title="重ねている向きの、同じ層の絵をこの向きにコピーします">この層にコピー</button></div>
-    </div>
+  <div class="pmain">
+    <div class="onion conly"><label class="ck" style="font-size:13px!important"><input type="checkbox" id="oOn" checked>ほかの向きを重ねて表示</label><select id="oDir"></select><span class="mute" style="font-size:12px">濃さ</span><input type="range" id="oAl" min="10" max="90" step="5" value="35"><span id="oAlT" style="font-size:12px;width:34px">35%</span><button type="button" class="sbtn" id="oCopy" title="重ねている向きの、同じ層の絵をこの向きにコピーします">この層にコピー</button></div>
     <div class="pvw" id="pvw"><canvas id="pcv"></canvas><div class="pinfo" id="pinfo"></div></div>
-    <p class="mute" style="font-size:12px;margin:8px 0 0">左クリックで描く・右クリックで透明に・Ctrl＋ホイールで拡大・ホイールで移動。ピンクの線がタイルの区切りで、保存するとこの線でタイルに分かれます。</p>
   </div>
-  <div class="pside">
-    <div class="conly" style="display:flex;flex-direction:column;gap:9px">
+  <div class="pcol">
+    <h3>色</h3>
+    <div class="colrow" style="align-items:flex-start">
+      <canvas id="hsv" width="200" height="200" style="width:128px;height:128px;flex:none;touch-action:none;cursor:crosshair"></canvas>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+        <div id="curSw" style="height:34px;border-radius:10px;box-shadow:0 0 0 1px var(--ln) inset;background:repeating-conic-gradient(#dfe2e8 0 25%,#f2f3f6 0 50%) 0 0/10px 10px;position:relative"><i id="curSwI" style="position:absolute;inset:0;border-radius:10px"></i></div>
+        <label>色コード<input id="tHex" maxlength="7" value="#5a3a22" style="font-family:ui-monospace,monospace"></label>
+        <label>不透明度 <span id="tAlT">100%</span><input type="range" id="tAl" min="5" max="100" value="100"></label>
+      </div>
+    </div>
+    <div class="sw" id="tSw"></div>
+    <h3>マイカラー <span style="font-weight:400">（自動で保存・Alt＋クリックで削除）</span></h3>
+    <div class="sw" id="tMy"></div>
+    <h3>この絵で使っている色</h3>
+    <div class="sw" id="tUsed"></div>
+    <label>下に敷いて確認<select id="tUnder"></select></label>
+  </div>
+  <div class="pcol pset">
+    <div class="conly" style="display:flex;flex-direction:column;gap:7px">
       <h3>キャラの種類</h3>
       <div class="seg" id="cKind"><button type="button" data-k="player">プレイヤー</button><button type="button" data-k="npc">人物</button><button type="button" data-k="monster">モンスター</button></div>
       <h3>素体（えらぶと描き直します）</h3>
       <div class="chips" id="cBase"></div>
       <h3>肌の色</h3>
       <div class="sw" id="cSkin" style="grid-template-columns:repeat(9,minmax(0,1fr))"></div>
-      <label class="ck"><input type="checkbox" id="cMirror" checked>右向きは左向きを反転して使う</label>
-      <p class="mute" style="margin:0;font-size:12px">素体の上で「服」「髪」「顔」などの層を選んで描いてね。「素体」の層を選べば輪郭も直せます。歩くときの足の動きは自動で付きます。</p>
+      <label class="ck" style="font-size:13px!important"><input type="checkbox" id="cMirror" checked>右向きは左向きを反転して使う</label>
     </div>
-    <div class="tonly" style="display:flex;flex-direction:column;gap:11px">
-    <h3>大きさ</h3>
-    <div class="row3"><label>1タイルのドット数<select id="tN"><option value="8">8×8</option><option value="16">16×16</option><option value="24">24×24</option><option value="32">32×32</option><option value="48">48×48</option><option value="64">64×64</option></select></label><label>タイル 横<input id="tTw" type="number" min="1" max="8" value="1"></label><label>タイル 縦<input id="tTh" type="number" min="1" max="8" value="1"></label></div>
-    <p class="mute" id="tSizeInfo" style="margin:-4px 0 0;font-size:12px"></p>
+    <div class="tonly" style="display:flex;flex-direction:column;gap:7px">
+      <h3>大きさ</h3>
+      <div class="row3"><label>1タイルのドット<select id="tN"><option value="8">8×8</option><option value="16">16×16</option><option value="24">24×24</option><option value="32">32×32</option><option value="48">48×48</option><option value="64">64×64</option></select></label><label>タイル横<input id="tTw" type="number" min="1" max="8" value="1"></label><label>タイル縦<input id="tTh" type="number" min="1" max="8" value="1"></label></div>
+      <p class="mute" id="tSizeInfo" style="margin:-2px 0 0;font-size:11.5px"></p>
     </div>
-    <label>下に敷いて確認<select id="tUnder"></select></label>
-    <h3>色</h3>
-    <div class="colrow" style="align-items:flex-start">
-      <canvas id="hsv" width="200" height="200" style="width:150px;height:150px;flex:none;touch-action:none;cursor:crosshair"></canvas>
-      <div style="flex:1;display:flex;flex-direction:column;gap:8px">
-        <div id="curSw" style="height:40px;border-radius:10px;box-shadow:0 0 0 1px var(--ln) inset;background:repeating-conic-gradient(#dfe2e8 0 25%,#f2f3f6 0 50%) 0 0/10px 10px;position:relative"><i id="curSwI" style="position:absolute;inset:0;border-radius:10px"></i></div>
-        <label>色コード<input id="tHex" maxlength="7" value="#5a3a22" style="font-family:ui-monospace,monospace"></label>
-        <label>不透明度 <span id="tAlT">100%</span><input type="range" id="tAl" min="5" max="100" value="100"></label>
-      </div>
-    </div>
-    <div class="sw" id="tSw"></div>
-    <h3>マイカラー <span style="font-weight:400">（描いた色は自動で保存。Alt＋クリックで削除）</span></h3>
-    <div class="sw" id="tMy"></div>
-    <h3>この絵で使っている色</h3>
-    <div class="sw" id="tUsed"></div>
     <h3 id="pvT">プレビュー</h3>
     <div class="pv"><canvas id="pv1"></canvas><canvas id="pv3"></canvas></div>
     <label>名前<input id="tName" maxlength="24" placeholder="さくらの木"></label>
-    <div class="row2 tonly"><label>置く層<select id="tLayer"><option value="g">地面</option><option value="b">建物</option><option value="d">小物（透過して重ねる）</option></select></label><label class="ck" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="tPass">上を通れる</label></div>
-    <label class="tonly">ツクールで使う時のメモ<input id="tHint" maxlength="200" placeholder="例：A2の桜の木で／草地オートタイルで"></label>
-    <details class="tonly"><summary style="font-size:12px">下絵を読み込む</summary>
-      <div class="inl"><select id="tBase"></select><button type="button" class="ghost" id="tBaseB">読み込む</button></div>
-      <label style="margin-top:8px">画像ファイルから（今の大きさに合わせて縮小）<input type="file" id="tImg" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+    <div class="row2 tonly"><label>置く層<select id="tLayer"><option value="g">地面</option><option value="b">建物</option><option value="d">小物（重ねる）</option></select></label><label class="ck" style="align-self:end;padding-bottom:6px;font-size:13px!important"><input type="checkbox" id="tPass">上を通れる</label></div>
+    <label class="tonly">ツクールで使う時のメモ<input id="tHint" maxlength="200" placeholder="例：A2の桜の木で"></label>
+    <details class="tonly"><summary style="font-size:12px;margin:2px 0">下絵を読み込む</summary>
+      <div class="inl"><select id="tBase"></select><button type="button" class="ghost" id="tBaseB" style="padding:5px 12px">読込</button></div>
+      <label style="margin-top:6px">画像ファイルから<input type="file" id="tImg" accept="image/png,image/jpeg,image/gif,image/webp"></label>
     </details>
-    <div class="acts"><button type="button" class="ghost danger" id="tDel">削除</button><button type="button" class="ghost" id="tDup">別のタイルとして保存</button><span class="sp"></span><button class="ghost" value="cancel">閉じる</button><button type="button" class="pri" id="tOk">マイタイルに保存</button></div>
+    <div class="acts"><button type="button" class="ghost danger" id="tDel" style="padding:7px 12px">削除</button><button type="button" class="ghost" id="tDup" style="padding:7px 12px">別名で保存</button><span class="sp"></span><button type="button" class="pri" id="tOk">マイタイルに保存</button></div>
   </div>
 </form></dialog>
 
+
 <style>
+html{touch-action:manipulation}
+.zbar{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--pn) 94%,transparent);border-radius:14px;padding:3px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.zbar .tb{width:38px;height:36px}
+.zbar .zl{min-width:44px;text-align:center}
+.zsep{width:1px;height:22px;background:var(--ln);margin:0 3px}
+.stage.playing .zbar{display:none}
+.sheetb,.sheetx{display:none!important}
+.sheetb canvas{width:26px;height:26px;image-rendering:pixelated;border-radius:4px}
+#p-parts{display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}
+#p-parts[hidden]{display:none}
+#pal{flex:1;min-height:0;overflow:auto;align-content:start;padding:2px 2px 8px}
+.pfoot{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--ln);padding-top:8px}
+.pfoot .selbox{margin-top:0;padding:7px 10px}
+.pfoot .selbox canvas{width:40px;height:40px}
+.frow{display:flex;align-items:center;gap:8px}
+.frow>span{font-size:11.5px;color:var(--mu);font-weight:700;width:2.6em;flex:none}
+.frow>div{flex:1}
+.frow .seg button{padding:4px 2px}
+.frow .lv{padding:4px 2px}
+.hint{bottom:12px;max-width:calc(100% - 300px)}
 @media(max-width:900px){
-  body{overflow:auto}
-  .app{height:auto;min-height:100dvh}
-  main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 64dvh auto}
-  .tools{flex-direction:row;border-right:0;border-bottom:1px solid var(--ln);overflow-x:auto;padding:4px 8px}
-  .tools .tsep{width:1px;height:28px;margin:0 4px}
-  .panel{border-left:0;border-top:1px solid var(--ln)}
-  .pbody{overflow:visible}
+  body{overflow:hidden}
+  .app{height:100dvh;min-height:0}
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .stage{grid-row:1}
+  .tools{grid-row:2;flex-direction:row;border-right:0;border-top:1px solid var(--ln);overflow-x:auto;overflow-y:hidden;padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:2px}
+  .tools .tsep{width:1px;height:28px;margin:0 3px}
+  .tools .tb{width:44px;height:44px}
+  .sheetb{order:-1;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:56px!important;font-size:10px;color:var(--acd)!important;background:var(--acs)!important}
+  .panel{position:fixed;left:0;right:0;bottom:0;height:min(64dvh,560px);z-index:60;border:0;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .22s ease}
+  .panel.open{transform:none}
+  .sheetx{display:block!important;flex:none;width:40px}
+  .pbody{overflow:auto}
+  #p-parts{overflow:hidden}
   .hint{display:none}
+  .zbar{bottom:10px;right:10px}
+  .pad{bottom:64px}
+  header{gap:6px;padding:6px 8px;flex-wrap:nowrap}
+  header .sp{display:none}
+  .logo,.pill{display:none}
+  .mbtn{flex:1;min-width:0;max-width:none;padding:4px 10px}
+  .mbtn small{display:none}
+  #peers .av:nth-child(n+3){display:none}
+  .hbtn{padding:6px 10px;font-size:12px;flex:none}
+  .tile{padding:8px 2px 6px}
+  .toast{bottom:136px}
 }
-@media(max-width:600px){header{padding:8px 10px}.logo{font-size:0;gap:0}.mbtn{max-width:200px}}
 </style>
 
 <script>
@@ -728,8 +792,16 @@ let drag=null,space=false,presT=0,presQ=null;const ptr=new Map();
 function sendPresence(extra){presQ={...(presQ||{}),...(extra||{})};if(presT)return;presT=setTimeout(()=>{presT=0;const d={name:st.me.name||'名無し',color:st.me.color,size:st.me.size,av:st.me.avatar||'',map:st.cur?st.cur.id:'',t:Date.now(),pl:st.play?{x:st.play.fx,y:st.play.fy,d:st.play.dir,f:st.play.frame||0,a:st.play.av||''}:null,...presQ};presQ=null;DB.presence(st.cid,d)},90)}
 setInterval(()=>sendPresence(),20000);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+/* タッチ：1本指は少し待ってから描き始める。2本目が来たらピンチ（拡大・移動）にして、描きかけは取り消す */
+let pend=null,gLock=false;
+function pinchStart(){const[a,b]=[...ptr.values()];return{type:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:st.zoom,ox:st.ox,oy:st.oy}}
+function cancelStroke(){if(drag&&op&&(drag.type==='pen'||drag.type==='erase')){applyOp(op,true);op=null;updUndo()}drag=null}
 cv.addEventListener('pointerdown',e=>{if(st.play){if(st.play.msg)playAction();return}try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=pos(e);ptr.set(e.pointerId,p);
- if(ptr.size===2){if(drag&&(drag.type==='pen'||drag.type==='erase'))endOp();const[a,b]=[...ptr.values()];drag={type:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:st.zoom,ox:st.ox,oy:st.oy};return}
+ if(ptr.size>=2){if(pend){clearTimeout(pend.t);pend=null}cancelStroke();drag=pinchStart();gLock=true;need();return}
+ if(e.pointerType==='touch'){if(gLock)return;const ev0={button:0,altKey:false};pend={id:e.pointerId,p,ev:ev0,t:setTimeout(()=>{const q=pend;pend=null;if(q&&ptr.size===1)startTool(q.ev,q.p)},120)};return}
+ startTool(e,p)});
+function flushPend(id){if(pend&&pend.id===id){clearTimeout(pend.t);const q=pend;pend=null;if(ptr.size<=1)startTool(q.ev,q.p)}}
+function startTool(e,p){
  if(e.button===1||space||st.tool==='hand'){drag={type:'pan',x:p.x,y:p.y,ox:st.ox,oy:st.oy};stage.classList.add('grab');return}
  const c=st.cur;if(!c)return;const k=cellOf(p);
  if(st.tool==='select'){const ev=evAt(k.x,k.y);if(ev)drag={type:'move',id:ev.id,a:k,b:k};else showCell(k);need();return}
@@ -742,8 +814,8 @@ cv.addEventListener('pointerdown',e=>{if(st.play){if(st.play.msg)playAction();re
  else if(st.tool==='eraser'){beginOp();erase(k);drag={type:'erase',last:k}}
  else if(st.tool==='rect')drag={type:'rect',a:k,b:k,er:e.button===2||e.altKey};
  else if(st.tool==='fill'){if(inMap(k))flood(k)}
- need()});
-cv.addEventListener('pointermove',e=>{const p=pos(e);if(ptr.has(e.pointerId))ptr.set(e.pointerId,p);const k=cellOf(p);
+ need()}
+cv.addEventListener('pointermove',e=>{const p=pos(e);if(ptr.has(e.pointerId))ptr.set(e.pointerId,p);if(pend&&pend.id===e.pointerId&&Math.hypot(p.x-pend.p.x,p.y-pend.p.y)>8)flushPend(e.pointerId);const k=cellOf(p);
  if(st.cur)sendPresence({x:Math.round(k.fx*100)/100,y:Math.round(k.fy*100)/100});
  const hv=st.hover;st.hover=k;if(!hv||hv.x!==k.x||hv.y!==k.y)need();
  if(!drag)return;
@@ -751,7 +823,7 @@ cv.addEventListener('pointermove',e=>{const p=pos(e);if(ptr.has(e.pointerId))ptr
  else if(drag.type==='pan'){st.ox=drag.ox+p.x-drag.x;st.oy=drag.oy+p.y-drag.y;need()}
  else if(drag.type==='pen'||drag.type==='erase'){if(k.x!==drag.last.x||k.y!==drag.last.y){if(drag.grp){const src=timg(st.sel),gw=src.width/S,gh=src.height/S;if(Math.abs(k.x-drag.last.x)>=gw||Math.abs(k.y-drag.last.y)>=gh){paint(k);drag.last=k}}else{line(drag.last,k,q=>drag.type==='pen'?paint(q):erase(q));drag.last=k}}}
  else if(drag.type==='rect'||drag.type==='move'){drag.b=k;need()}});
-const up=e=>{ptr.delete(e.pointerId);if(!drag)return;const d=drag;if(d.type==='pinch'){if(ptr.size<2)drag=null;return}drag=null;stage.classList.toggle('grab',space);
+const up=e=>{flushPend(e.pointerId);ptr.delete(e.pointerId);if(!ptr.size)gLock=false;if(!drag)return;const d=drag;if(d.type==='pinch'){if(ptr.size<2)drag=null;return}drag=null;stage.classList.toggle('grab',space);
  if(d.type==='pen'||d.type==='erase')endOp();
  else if(d.type==='rect'){beginOp();rectFill(d.a,d.b,d.er);endOp()}
  else if(d.type==='move'){const ev=st.cur&&st.cur.ev.get(d.id);if(ev){if(d.a.x===d.b.x&&d.a.y===d.b.y)openEv(ev);else if(inMap(d.b)&&!evAt(d.b.x,d.b.y))doEv(d.id,{...clean(ev),x:d.b.x,y:d.b.y});else toast('そこには動かせません')}}
@@ -780,8 +852,16 @@ $('#brush').onclick=e=>{const b=e.target.closest('button');if(b)setBrush(+b.data
 $('#eraseL').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.eraseL=b.dataset.l;for(const x of $$('#eraseL button'))x.classList.toggle('on',x===b);setTool('eraser')};
 $('#layers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=b.dataset.l;st.show[l]=st.show[l]?0:1;b.classList.toggle('off',!st.show[l]);need()};
 function showTab(p){st.tab=p;for(const t of $$('.tab'))t.classList.toggle('on',t.dataset.p===p);for(const x of['parts','maps','claude'])$('#p-'+x).hidden=x!==p;if(p==='claude')renderClaude()}
-$('.tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)showTab(b.dataset.p)};
-$('#hMap').onclick=()=>showTab('maps');$('#hClaude').onclick=()=>showTab('claude');
+const isMob=()=>matchMedia('(max-width:900px)').matches;
+const openSheet=()=>{if(isMob())$('.panel').classList.add('open')},closeSheet=()=>$('.panel').classList.remove('open');
+$('.tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;if(b.id==='sheetX'){closeSheet();return}showTab(b.dataset.p)};
+$('#hMap').onclick=()=>{showTab('maps');openSheet()};$('#hClaude').onclick=()=>{showTab('claude');openSheet()};
+$('#bSheet').onclick=()=>{const p=$('.panel');if(p.classList.contains('open'))closeSheet();else{showTab('parts');openSheet()}};
+stage.addEventListener('pointerdown',()=>closeSheet());
+/* ページ自体の拡大（ピンチ・ダブルタップ）を止める。キャンバスの中だけ拡大できる */
+for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey&&!e.target.closest('canvas'))e.preventDefault()},{passive:false});
 
 const CATS=[['g','地面'],['b','建物'],['d','小物'],['e','人物・出入口'],['my','マイタイル（みんなの）']];
 let palT=0;const renderPalSoon=()=>{if(!palT)palT=requestAnimationFrame(()=>{palT=0;renderPal()})};
@@ -800,8 +880,8 @@ function renderPal(){const cats=$('#cats');cats.replaceChildren(...CATS.map(([k,
   for(const k of keys){const a=by.get(k);items.push(frame((a.name||'だれか')+' さん',a.col,a.list,false))}}
  else{for(const b of BI)if(b.l===st.cat)items.push(btn(b.id));const cs=customs.filter(([,t])=>t.l===st.cat);if(cs.length){items.push(el('div',{class:'sub',text:'オリジナル'}));for(const[id]of cs)items.push(btn(id))}}
  pal.replaceChildren(...items);renderSel()}
-function selectTile(id){st.sel=id;if(['eraser','picker','select','hand'].includes(st.tool))setTool('pen');for(const b of $$('#pal .tile[data-id]'))b.classList.toggle('on',b.dataset.id===id);renderSel();need()}
-function renderSel(){const id=st.sel,t=tinfo(id);if(!t)return;const box=$('#selbox');const acts=el('div',{style:'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap'});
+function selectTile(id){st.sel=id;if(isMob())setTimeout(closeSheet,120);if(['eraser','picker','select','hand'].includes(st.tool))setTool('pen');for(const b of $$('#pal .tile[data-id]'))b.classList.toggle('on',b.dataset.id===id);renderSel();need()}
+function renderSel(){const id=st.sel,t=tinfo(id);if(!t)return;{const c=$('#selThumb'),g=c.getContext('2d');g.clearRect(0,0,32,32);g.imageSmoothingEnabled=false;g.drawImage(thumb(id,32),0,0)}const box=$('#selbox');const acts=el('div',{style:'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap'});
  const gid=isGrp(id)?id:(t.grp?'grp:'+t.grp:null);
  if(t.ch){const cid=id.slice(3);if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid)},'キャラを編集'));else acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid,true)},'これを元に描く'));acts.append(el('button',{class:'sbtn',onclick:()=>{st.me.avatar=cid;ls.set('avatar',cid);sendPresence();toast('「'+t.n+'」を自分のアバターにしました')}},st.me.avatar===cid?'✓ 自分のアバター':'自分のアバターにする'))}
  else if(gid){if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(gid)},'大きな絵を編集'));acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(gid,null,true)},'これを元に描く'))}
@@ -984,17 +1064,25 @@ function restore(d){pe.d=d;if(pe.char)pe.char.L[pe.char.dir][pe.char.layer]=d;re
 function ppos(e){const r=pcv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 function pcell(p){return{x:Math.floor((p.x-pe.px)/pe.z),y:Math.floor((p.y-pe.py)/pe.z)}}
 pcv.addEventListener('contextmenu',e=>e.preventDefault());
-pcv.addEventListener('pointerdown',e=>{try{pcv.setPointerCapture(e.pointerId)}catch(_){}const p=ppos(e);
+const pptr=new Map();let ppend=null,pLock=false;
+function pPinch(){const[a,b]=[...pptr.values()];return{pinch:1,d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,z:pe.z,px:pe.px,py:pe.py}}
+pcv.addEventListener('pointerdown',e=>{try{pcv.setPointerCapture(e.pointerId)}catch(_){}const p=ppos(e);pptr.set(e.pointerId,p);
+ if(pptr.size>=2){if(ppend){clearTimeout(ppend.t);ppend=null}if(pe.down&&!pe.down.pan&&!pe.down.pinch){const h=pe.hist.pop();if(h)restore(h);renderSw()}pe.down=pPinch();pLock=true;peNeed();return}
  if(e.button===1||pe.space||pe.tool==='hand'){pe.down={pan:1,x:p.x,y:p.y,px:pe.px,py:pe.py};pvw.classList.add('grab');return}
+ if(e.pointerType==='touch'){if(pLock)return;ppend={id:e.pointerId,p,ev:{button:0,altKey:false},t:setTimeout(()=>{const q=ppend;ppend=null;if(q&&pptr.size===1)pStart(q.ev,q.p)},120)};return}
+ pStart(e,p)});
+function pFlush(id){if(ppend&&ppend.id===id){clearTimeout(ppend.t);const q=ppend;ppend=null;if(pptr.size<=1)pStart(q.ev,q.p)}}
+function pStart(e,p){
  const k=pcell(p);if(k.x<0||k.y<0||k.x>=pe.W||k.y>=pe.H)return;const t=e.button===2?'eraser':(e.altKey?'picker':pe.tool);
  if(t==='picker'){const u=pe.d[k.y*pe.W+k.x];if(u){const h=u2hex(u);pe.col=h.slice(0,7);pe.al=Math.max(5,Math.round((u&255)/2.55));syncCol();if(!e.altKey)peTool('pen')}return}
  peHist();pe.snap=pe.d.slice();pe.a=k;pe.last=k;pe.down={t};if(t!=='eraser')addMyColor(u2hex(curU()));
- if(t==='fill'){pfill(k);pe.down=null;renderSw()}else if(t==='pen'||t==='eraser')plot(k.x,k.y,t==='eraser');peNeed()});
-pcv.addEventListener('pointermove',e=>{const p=ppos(e),k=pcell(p);pe.hover=k;const d=pe.down;
- if(d&&d.pan){pe.px=d.px+p.x-d.x;pe.py=d.py+p.y-d.y}
+ if(t==='fill'){pfill(k);pe.down=null;renderSw()}else if(t==='pen'||t==='eraser')plot(k.x,k.y,t==='eraser');peNeed()}
+pcv.addEventListener('pointermove',e=>{const p=ppos(e);if(pptr.has(e.pointerId))pptr.set(e.pointerId,p);if(ppend&&ppend.id===e.pointerId&&Math.hypot(p.x-ppend.p.x,p.y-ppend.p.y)>8)pFlush(e.pointerId);const k=pcell(p);pe.hover=e.pointerType==='touch'?null:k;const d=pe.down;
+ if(d&&d.pinch){if(pptr.size<2)return;const[a,b]=[...pptr.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=clamp(d.z*dd/d.d,1,60),cx=(d.mx-d.px)/d.z,cy=(d.my-d.py)/d.z;pe.z=z;pe.px=mx-cx*z;pe.py=my-cy*z}
+ else if(d&&d.pan){pe.px=d.px+p.x-d.x;pe.py=d.py+p.y-d.y}
  else if(d){const t=d.t;if(t==='pen'||t==='eraser'){pline(pe.last,k,(x,y)=>plot(x,y,t==='eraser'));pe.last=k}else if(t==='line'){restore(pe.snap.slice());pline(pe.a,k,(x,y)=>plot(x,y,false))}else if(t==='rect'||t==='rectf'){restore(pe.snap.slice());prect(pe.a,k,t==='rectf')}}
  peNeed()});
-const pUp=()=>{if(pe.down){const was=!pe.down.pan;pe.down=null;pvw.classList.toggle('grab',pe.space);if(was)renderSw()}};pcv.addEventListener('pointerup',pUp);pcv.addEventListener('pointercancel',pUp);
+const pUp=e=>{pFlush(e.pointerId);pptr.delete(e.pointerId);if(!pptr.size)pLock=false;if(pe.down){if(pe.down.pinch){if(pptr.size<2)pe.down=null;return}const was=!pe.down.pan;pe.down=null;pvw.classList.toggle('grab',pe.space);if(was)renderSw()}};pcv.addEventListener('pointerup',pUp);pcv.addEventListener('pointercancel',pUp);
 pcv.addEventListener('pointerleave',()=>{pe.hover=null;peNeed()});
 pcv.addEventListener('wheel',e=>{e.preventDefault();const p=ppos(e);if(e.ctrlKey||e.metaKey)peZoom(pe.z*Math.exp(-e.deltaY*.01),p.x,p.y);else{pe.px-=e.shiftKey?e.deltaY:e.deltaX;pe.py-=e.shiftKey?0:e.deltaY;peNeed()}},{passive:false});
 $('#ptools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pt)peTool(b.dataset.pt);else if(b.dataset.tr)transform(b.dataset.tr)});
