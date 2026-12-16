@@ -697,7 +697,7 @@ function timg(id){let c=cache.get(id);if(c)return c;const b=BIM.get(id);
  else if(id==='start'){c=mk(S);const g=c.getContext('2d');R(g,'rgba(255,92,141,.22)',0,0,S,S);R(g,'#6e4426',9,4,2,25);T(g,'#ff5c8d',[11,4,25,9,11,15]);E(g,'rgba(0,0,0,.2)',10,28,6,2)}
  else if(id.startsWith('ch:')){const f=charFrames(id.slice(3));return f?f.down[0]:missImg()}
  else if(isGrp(id)){const ps=grpPieces(id.slice(4));if(!ps.length)return missImg();const t0=ps[0][1];c=mk(t0.gw*S,t0.gh*S);const g=c.getContext('2d');g.imageSmoothingEnabled=false;for(const[pid,t]of ps)g.drawImage(timg(pid),t.gx*S,t.gy*S,S,S)}
- else{const t=st.tiles.get(id);if(!t)return missImg();c=decode(t)}
+ else{const t=st.tiles.get(id);if(!t){if(/^[a-z][a-zA-Z]*$/.test(id)&&!window.__oldVer){window.__oldVer=1;setTimeout(()=>toast('新しいパーツが使われています。ページを再読み込みしてね（Macは⌘+Shift+R）'),300)}return missImg()}c=decode(t)}
  cache.set(id,c);return c}
 let missC=null;function missImg(){if(!missC){missC=mk(8);const g=missC.getContext('2d');R(g,'#ff3fa4',0,0,8,8);R(g,'#2b0d1d',0,0,4,4);R(g,'#2b0d1d',4,4,4,4)}return missC}
 function validTile(d){return d&&[8,16,24,32,48,64].includes(d.n)&&typeof d.px==='string'&&d.px.length===d.n*d.n&&Array.isArray(d.pal)&&d.pal.length<=CH.length&&d.pal.every(h=>/^#[0-9a-f]{8}$/i.test(h))&&['g','b','d'].includes(d.l)}
