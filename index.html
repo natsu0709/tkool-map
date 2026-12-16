@@ -73,12 +73,18 @@ header{display:flex;align-items:center;gap:10px 12px;padding:8px 14px;background
 .pill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mu);white-space:nowrap}
 .pill b{width:8px;height:8px;border-radius:50%;background:#9aa0ae}
 .pill.ok b{background:#3fc27a}.pill.busy b{background:#f2b33d}.pill.err b{background:#ff4d5e}.pill.local b{background:#7aa7ff}
+.pjbtn{display:flex;align-items:center;gap:6px;border:0;background:transparent;font-weight:800;font-size:15px;padding:4px 8px;border-radius:10px;max-width:260px;color:var(--ink)}
+.pjbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pjbtn b{font-size:12px;color:var(--mu);font-weight:400}
+.pjbtn:hover{background:var(--pn2)}
+.logo:has(+.pjbtn:not([hidden])){font-size:0;gap:0}
 .hbtn{border:0;background:var(--ac);color:#fff;font-weight:800;border-radius:999px;padding:7px 16px;white-space:nowrap}
 .hbtn:hover{background:var(--acd)}
 .hbtn.sub{background:var(--pn2);color:var(--ink);border:1px solid var(--ln)}
 </style>
 <header>
   <div class="logo"><i>▦</i>マップ配置ツール</div>
+  <button class="pjbtn" id="hProj" title="プロジェクト名を変更" hidden><span id="hProjName"></span><b>✎</b></button>
   <button class="mbtn" id="hMap" title="マップ一覧を開く"><em id="hScene" hidden></em><span id="hMapName">マップ未選択</span><small id="hMapSize"></small></button>
   <span class="sp"></span>
   <div id="peers"></div>
@@ -195,6 +201,10 @@ main{display:grid;grid-template-columns:62px minmax(0,1fr) 330px;min-height:0}
 .shead:first-child{margin-top:4px}
 .shead i{width:10px;height:10px;border-radius:3px;background:var(--ac)}
 .mlist{display:flex;flex-direction:column;gap:6px}
+.pjrow{display:flex;align-items:center;gap:8px;background:var(--pn2);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.pjrow>div{flex:1;min-width:0}
+.pjrow small{display:block;font-size:11px;color:var(--mu)}
+.pjrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
 .mi{display:flex;align-items:center;gap:8px;border:2px solid transparent;background:var(--pn2);border-radius:12px;padding:8px 10px;text-align:left;width:100%;cursor:pointer}
 .mi.on{border-color:var(--ac);background:var(--acs)}
 .mi .k{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;flex:none}
@@ -231,6 +241,7 @@ textarea.code{width:100%;height:140px;font:11px/1.4 ui-monospace,monospace;borde
       </div>
     </div>
     <div class="pbody" id="p-maps" hidden>
+      <div class="pjrow"><div><small>プロジェクト</small><b id="pjName">—</b></div><button class="sbtn" id="pjEdit">名前を変更</button></div>
       <div class="chips" id="sceneChips"></div>
       <div id="mlist" style="margin-top:6px"></div>
       <button class="bigb" id="newMap">＋ 新しいマップ</button>
@@ -289,6 +300,12 @@ input[type=range]{accent-color:var(--ac)}
   <label>メモ<textarea id="mNote" rows="3" maxlength="600"></textarea></label>
   <p class="mute" id="mHint" style="margin:0;font-size:12px"></p>
   <div class="acts"><button type="button" class="ghost danger" id="mDel">削除</button><button type="button" class="ghost" id="mDup">複製</button><span class="sp"></span><button class="ghost" value="cancel">やめる</button><button type="button" class="pri" id="mOk">作成</button></div>
+</form></dialog>
+
+<dialog id="dProj"><form class="dlg" method="dialog">
+  <h2>プロジェクト名</h2>
+  <label>名前（みんなの画面に表示されます）<input id="pjInput" maxlength="40" placeholder="死に戻り勇者の大冒険"></label>
+  <div class="acts"><span class="sp"></span><button class="ghost" value="cancel">やめる</button><button type="button" class="pri" id="pjOk">保存</button></div>
 </form></dialog>
 
 <dialog id="dScene"><form class="dlg" method="dialog">
@@ -512,7 +529,7 @@ html{touch-action:manipulation}
   .pad{bottom:64px}
   header{gap:6px;padding:6px 8px;flex-wrap:nowrap}
   header .sp{display:none}
-  .logo,.pill{display:none}
+  .logo,.pill,.pjbtn{display:none!important}
   .mbtn{flex:1;min-width:0;max-width:none;padding:4px 10px}
   .mbtn small{display:none}
   #peers .av:nth-child(n+3){display:none}
@@ -650,7 +667,7 @@ function drawNpc(g,t){const[,b,h]=NPC[t]||NPC.villager;shadow(g);
 function drawExit(g){R(g,'rgba(255,92,141,.28)',0,0,S,S);g.strokeStyle='#ff5c8d';g.lineWidth=2;g.setLineDash([4,3]);g.strokeRect(2,2,28,28);g.setLineDash([]);T(g,'#ff5c8d',[8,13,18,13,18,8,26,16,18,24,18,19,8,19])}
 
 /* ---------- 状態 ---------- */
-const st={ws:'',cid:'',chars:new Map(),play:null,uid:(()=>{let u=ls.get('uid','');if(!/^[a-z0-9]{8,16}$/.test(u)){u=rnd(10);ls.set('uid',u)}return u})(),maps:new Map(),scenes:new Map(),tiles:new Map(),cur:null,tool:'pen',sel:'grass',eraseL:'auto',brush:1,zoom:1,ox:40,oy:40,show:{g:1,b:1,d:1,e:1},grid:1,pass:0,cat:'g',undo:[],redo:[],peers:[],hover:null,tab:'parts',sceneF:'all',online:true,
+const st={projName:'',ws:'',cid:'',chars:new Map(),play:null,uid:(()=>{let u=ls.get('uid','');if(!/^[a-z0-9]{8,16}$/.test(u)){u=rnd(10);ls.set('uid',u)}return u})(),maps:new Map(),scenes:new Map(),tiles:new Map(),cur:null,tool:'pen',sel:'grass',eraseL:'auto',brush:1,zoom:1,ox:40,oy:40,show:{g:1,b:1,d:1,e:1},grid:1,pass:0,cat:'g',undo:[],redo:[],peers:[],hover:null,tab:'parts',sceneF:'all',online:true,
  me:{avatar:ls.get('avatar',''),name:ls.get('name',''),color:okCol(ls.get('color',''))?ls.get('color'):CCOLS[Math.floor(Math.random()*CCOLS.length)],size:clamp(+ls.get('size',100)||100,60,250)}};
 
 /* ---------- タイル情報と画像 ---------- */
@@ -902,7 +919,7 @@ function renderMaps(){const chips=$('#sceneChips');const ss=sceneList();
   out.push(el('div',{class:'shead'},el('i',{style:'background:'+s.color}),el('span',{text:s.name}),el('span',{class:'mute',style:'font-weight:400;font-size:12px',text:mine.length+'枚'}),el('span',{class:'sp'}),sid?el('button',{class:'gear',title:'シーンの設定',onclick:()=>openSceneDlg(sid)},'⚙'):null));
   if(mine.length)out.push(el('div',{class:'mlist'},...mine.map(item)));else out.push(el('p',{class:'mute',style:'margin:0 0 4px;font-size:12px',text:'まだマップがありません'}))}
  list.replaceChildren(...out)}
-function updUI(){const c=st.cur,m=c&&st.maps.get(c.id);const s=m&&st.scenes.get(m.scene);$('#hScene').hidden=!s;$('#hScene').textContent=s?s.name:'';$('#hScene').style.background=s?s.color:'';$('#hMapName').textContent=m?m.name:'マップ未選択';$('#hMapSize').textContent=m?`${c.w}×${c.h}`:'';document.title=(m?m.name+' - ':'')+'マップ配置ツール';if(st.tab==='claude')renderClaude()}
+function updUI(){const c=st.cur,m=c&&st.maps.get(c.id);const s=m&&st.scenes.get(m.scene);$('#hScene').hidden=!s;$('#hScene').textContent=s?s.name:'';$('#hScene').style.background=s?s.color:'';$('#hMapName').textContent=m?m.name:'マップ未選択';$('#hMapSize').textContent=m?`${c.w}×${c.h}`:'';document.title=(m?m.name+' - ':'')+(st.projName?st.projName+' - ':'')+'マップ配置ツール';if(st.tab==='claude')renderClaude()}
 function showEmpty(){$('#empty').hidden=false;$('#emT').textContent='まだマップがありません';$('#emP').textContent='マップ名と広さを決めて、さっそく描き始めよう';$('#emAct').replaceChildren(el('button',{class:'pri',onclick:()=>openMapDlg(null)},'最初のマップを作る'))}
 $('#newMap').onclick=()=>openMapDlg(null);
 function status(s,txt){const p=$('#pill');p.className='pill '+s;const lab={ok:'保存済み',busy:'保存中…',err:'エラー',local:'このブラウザだけに保存',loading:'接続中…'};$('#pillT').textContent=txt||(DB.mode==='local'&&s==='ok'?lab.local:lab[s])||''}
@@ -969,7 +986,7 @@ const shareURL=()=>location.origin+location.pathname+'?ws='+st.ws;
 function copy(txt,ta){const done=()=>toast('コピーしました');const fb=()=>{if(ta){ta.hidden=false;ta.value=txt;ta.select();toast('選択した文をコピーしてね')}else prompt('コピーしてね',txt)};try{navigator.clipboard.writeText(txt).then(done,fb)}catch(e){fb()}}
 $('#hShare').onclick=()=>{if(!st.ws)return;if(DB.mode==='local')toast('いまはこのブラウザだけの保存なので、相手には届きません（Firebaseの設定が必要）');copy(shareURL())};
 function claudeText(){const c=st.cur,m=c&&st.maps.get(c.id);if(!m)return'';const s=st.scenes.get(m.scene);
- let t=`マップ配置ツールの「${s?s.name+'／':''}${m.name}」（作業場所ID: ${st.ws}／マップID: ${c.id}）をツクールMZのマップに変換して。`;
+ let t=`マップ配置ツールのプロジェクト「${st.projName||'名前なし'}」の「${s?s.name+'／':''}${m.name}」（プロジェクトID: ${st.ws}／マップID: ${c.id}）をツクールMZのマップに変換して。`;
  if(DB.mode==='firebase')t+=`\nデータ: ${DB.url}/ws/${st.ws}.json`;return t}
 function renderClaude(){const t=claudeText();$('#cText').textContent=t||'マップを開くと表示されます'}
 $('#cCopy').onclick=()=>{const t=claudeText();if(!t)return toast('先にマップを開いてね');copy(t,$('#cJsonTa'))};
@@ -1262,21 +1279,33 @@ function drawPlay(g,c,ts,ox,oy,x0,x1,y0,y1){const p=st.play,act=[];
   g.fillStyle='rgba(255,255,255,.7)';g.font='12px sans-serif';g.textAlign='right';g.fillText(m.i<m.pages.length-1?'▼ Enter':'Enterで閉じる',wx+ww-pad,wy+wh-20)}}
 
 /* ---------- 起動 ---------- */
-function landing(){$('#empty').hidden=false;$('#emT').textContent='マップ配置ツール';$('#emP').textContent='みんなでRPGのマップを作る作業場所を用意しよう。作ったら「共有リンク」を送るだけで、相手もすぐ参加できます（ログイン不要）。';
- const inp=el('input',{placeholder:'共有リンクか作業場所IDを貼る',style:'width:100%;font-size:15px;border:1.5px solid var(--ln);border-radius:10px;padding:8px 10px;background:var(--pn2)'});
+function landing(){$('#empty').hidden=false;$('#emT').textContent='マップ配置ツール';$('#emP').textContent='みんなでRPGのマップを作るプロジェクトを用意しよう。作ったら「共有リンク」を送るだけで、相手もすぐ参加できます（ログイン不要）。';
+ const ist='width:100%;font-size:16px;border:1.5px solid var(--ln);border-radius:10px;padding:8px 10px;background:var(--pn2)';
+ const nm=el('input',{placeholder:'プロジェクト名（例：死に戻り勇者の大冒険）',maxlength:'40',style:ist});
+ const create=()=>{const n=nm.value.trim();if(!n){nm.focus();toast('プロジェクト名を入れてね');return}try{sessionStorage.setItem('mapTool.newName',n.slice(0,40))}catch(e){}location.search='?ws='+rnd(14)+'&new=1'};
+ nm.addEventListener('keydown',e=>{if(e.key==='Enter')create()});
+ const inp=el('input',{placeholder:'共有リンクかプロジェクトIDを貼る',style:ist});
  const recent=(()=>{try{return JSON.parse(ls.get('recent','[]'))}catch(e){return[]}})();
- $('#emAct').replaceChildren(el('button',{class:'pri',onclick:()=>{const ws=rnd(14);location.search='?ws='+ws+'&new=1'}},'新しい作業場所を作る'),el('div',{style:'display:flex;gap:6px;width:100%'},inp,el('button',{class:'ghost',onclick:()=>{const v=inp.value.trim();const m=v.match(/ws=([a-z0-9]{6,32})/i)||v.match(/^([a-z0-9]{6,32})$/i);if(m)location.search='?ws='+m[1];else toast('リンクの形が違うみたい')}},'参加')),
-  ...(recent.length?[el('p',{class:'mute',style:'margin:6px 0 0;font-size:12px',text:'最近ひらいた作業場所'}),...recent.slice(0,5).map(r=>el('button',{class:'ghost',style:'width:100%',onclick:()=>location.search='?ws='+r.ws},r.name||r.ws))]:[]))}
+ $('#emAct').replaceChildren(el('div',{style:'display:flex;flex-direction:column;gap:8px;width:100%'},nm,el('button',{class:'pri',onclick:create},'新しいプロジェクトを作る')),
+  el('p',{class:'mute',style:'margin:10px 0 0;font-size:12px',text:'もらったリンクで参加する'}),
+  el('div',{style:'display:flex;gap:6px;width:100%'},inp,el('button',{class:'ghost',style:'white-space:nowrap',onclick:()=>{const v=inp.value.trim();const m=v.match(/ws=([a-z0-9]{6,32})/i)||v.match(/^([a-z0-9]{6,32})$/i);if(m)location.search='?ws='+m[1];else toast('リンクの形が違うみたい')}},'参加')),
+  ...(recent.length?[el('p',{class:'mute',style:'margin:6px 0 0;font-size:12px',text:'最近ひらいたプロジェクト'}),...recent.slice(0,5).map(r=>el('button',{class:'ghost',style:'width:100%',onclick:()=>location.search='?ws='+r.ws},r.name||r.ws))]:[]));
+ setTimeout(()=>nm.focus(),50)}
+function openProj(){$('#pjInput').value=st.projName||'';$('#dProj').showModal();setTimeout(()=>{const i=$('#pjInput');i.focus();i.select()},30)}
+$('#hProj').onclick=openProj;$('#pjEdit').onclick=openProj;
+$('#pjInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#pjOk').click()}});
+$('#pjOk').onclick=()=>{const n=$('#pjInput').value.trim().slice(0,40);if(!n)return toast('名前を入れてね');DB.update({'meta/name':n}).then(()=>toast('プロジェクト名を「'+n+'」にしました')).catch(()=>toast('保存できませんでした'));$('#dProj').close()};
+function setProjName(n){st.projName=n;$('#hProjName').textContent=n;$('#hProj').hidden=!n;$('#pjName').textContent=n||'—';updUI()}
 async function boot(){
  renderPal();setTool('pen');updZoom();
  if(!window.FIREBASE_CONFIG){const b=$('#banner');b.hidden=false;b.textContent='いまは「このブラウザだけに保存」モードです（Firebaseを設定するとリンクで共同編集できます）'}
  const q=new URLSearchParams(location.search);const ws=(q.get('ws')||'').toLowerCase();
- if(!/^[a-z0-9]{6,32}$/.test(ws)){status('local','作業場所を選んでね');landing();return}
+ if(!/^[a-z0-9]{6,32}$/.test(ws)){status('local','プロジェクトを選んでね');landing();return}
  st.ws=ws;try{st.cid=sessionStorage.getItem('mapTool.cid')||rnd(10);sessionStorage.setItem('mapTool.cid',st.cid)}catch(e){st.cid=rnd(10)}
  status('loading');await DB.init(ws);
  DB.onConn(on=>{st.online=on;status(on?'ok':'err',on?null:'オフライン（つながったら自動で保存）')});
  const isNew=q.get('new')==='1';
- if(isNew){await DB.update({meta:{name:'作業場所',createdAt:Date.now()}}).catch(()=>{});history.replaceState(null,'','?ws='+ws)}
+ if(isNew){let nm='';try{nm=sessionStorage.getItem('mapTool.newName')||'';sessionStorage.removeItem('mapTool.newName')}catch(e){}await DB.update({meta:{name:nm||'名前のないプロジェクト',createdAt:Date.now()}}).catch(()=>{});history.replaceState(null,'','?ws='+ws)}
  let gotMaps=false;
  const mt=setTimeout(()=>{if(!gotMaps){status('err','つながりません');$('#emT').textContent='保存データにつながりません';$('#emP').textContent='通信の状態や、Firebaseの設定（databaseURL）を確認してね'}},10000);
  DB.listen('scenes',{value:v=>{st.scenes=new Map();if(v&&typeof v==='object')for(const[k,s]of Object.entries(v))if(s&&typeof s.name==='string')st.scenes.set(k,{name:s.name.slice(0,24),color:okCol(s.color)?s.color:'#9aa0ae',order:+s.order||0});renderMaps();updUI()}});
@@ -1288,7 +1317,7 @@ async function boot(){
  const chUp=(k,v)=>{if(validChar(v)){st.chars.set(k,v);charInval(k);renderPalSoon();need()}};
  DB.listen('chars',{added:chUp,changed:chUp,removed:k=>{st.chars.delete(k);charInval(k);renderPalSoon();need()}});
  DB.listen('presence',{value:v=>{const a=[];if(v&&typeof v==='object')for(const[k,p]of Object.entries(v))if(k!==st.cid&&p&&typeof p==='object')a.push(p);st.peers=a;renderPeers();need()}});
- DB.listen('meta',{value:v=>{try{const r=JSON.parse(ls.get('recent','[]')).filter(x=>x.ws!==ws);r.unshift({ws,name:(v&&v.name)||ws});ls.set('recent',JSON.stringify(r.slice(0,8)))}catch(e){}}});
+ DB.listen('meta',{value:v=>{setProjName(v&&typeof v.name==='string'?v.name.slice(0,40):'');try{const r=JSON.parse(ls.get('recent','[]')).filter(x=>x.ws!==ws);r.unshift({ws,name:(v&&v.name)||ws});ls.set('recent',JSON.stringify(r.slice(0,8)))}catch(e){}}});
  addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(st.maps.has(h)&&(!st.cur||st.cur.id!==h))openMap(h)});
  renderPeers();sendPresence();if(!st.me.name)setTimeout(openMe,400)}
 boot();
