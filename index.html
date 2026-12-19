@@ -560,28 +560,65 @@ const CCOLS=['#ff5c8d','#ff8a3d','#f2c443','#4ea83f','#2fb5a0','#3d8de0','#5b5fe
 
 /* ---------- データの保存先（Firebase か このブラウザ） ---------- */
 const DB=(()=>{
- let fb=null,base='',tree={},key='',bc=null,saveT=0;const lis=new Set();
+ /* 手元に作業場所のコピー（tree）を持ち、画面はいつもそれを見る。
+    Firebaseとはつながっているときに同期。オフライン中の変更は「送信待ち」としてブラウザに残し、つながったら送る。 */
+ let fb=null,base='',tree={},key='',bc=null,saveT=0,ws='',ready=false,conn=false,idb=null,cfg0=null,connecting=false;
+ const lis=new Set(),waiters=[],connFns=[],pend=[];
+ const SYNC=['maps','cells','events','scenes','tiles','chars','meta','presence'],KEEP=SYNC.filter(k=>k!=='presence');
  const segs=p=>p.split('/').filter(Boolean);
  function get(p){let o=tree;for(const s of segs(p)){if(o==null||typeof o!=='object')return null;o=o[s]}return o===undefined?null:o}
  function put(p,v){const s=segs(p);let o=tree;const chain=[];for(let i=0;i<s.length-1;i++){if(typeof o[s[i]]!=='object'||o[s[i]]===null){if(v==null)return;o[s[i]]={}}chain.push([o,s[i]]);o=o[s[i]]}const k=s[s.length-1];if(v==null)delete o[k];else o[k]=JSON.parse(JSON.stringify(v));for(let i=chain.length-1;i>=0;i--){const[par,kk]=chain[i];if(par[kk]&&typeof par[kk]==='object'&&!Object.keys(par[kk]).length)delete par[kk];else break}}
  function fire(l){const v=get(l.path);if(l.h.value)l.h.value(v==null?null:JSON.parse(JSON.stringify(v)));if(l.h.added||l.h.changed||l.h.removed){const now=new Map();if(v&&typeof v==='object')for(const k of Object.keys(v))now.set(k,JSON.stringify(v[k]));for(const[k,j]of now){const pj=l.prev.get(k);if(pj==null){l.h.added&&l.h.added(k,JSON.parse(j))}else if(pj!==j)l.h.changed&&l.h.changed(k,JSON.parse(j))}for(const k of l.prev.keys())if(!now.has(k))l.h.removed&&l.h.removed(k);l.prev=now}}
- function localWrite(obj,from){for(const[p,v]of Object.entries(obj))put(p,v);clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(key,JSON.stringify(tree))}catch(e){toast('このブラウザの保存容量がいっぱいです')}},300);if(!from&&bc)bc.postMessage(obj);for(const l of lis)fire(l)}
+ const near=(a,b)=>{a=segs(a).join('/');b=segs(b).join('/');return!a||!b||a===b||a.startsWith(b+'/')||b.startsWith(a+'/')};
+ function apply(obj){const ps=Object.keys(obj);for(const p of ps)put(p,obj[p]);if(ready)for(const l of[...lis])if(lis.has(l)&&ps.some(p=>near(p,l.path)))fire(l)}
+ function setReady(){if(ready)return;ready=true;for(const l of lis)fire(l);waiters.splice(0).forEach(f=>f())}
+ const whenReady=()=>ready?Promise.resolve():new Promise(r=>waiters.push(r));
+ /* --- このローカルモード（Firebase設定なし） --- */
+ function localWrite(obj,from){apply(obj);clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(key,JSON.stringify(tree))}catch(e){toast('このブラウザの保存容量がいっぱいです')}},300);if(!from&&bc)bc.postMessage(obj)}
+ /* --- 手元のコピー（IndexedDB） --- */
+ function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('mapTool',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+ function idbGet(k){return new Promise(res=>{if(!idb)return res(null);try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
+ function saveCache(){clearTimeout(saveT);saveT=setTimeout(()=>{if(!idb)return;const t={};for(const k of KEEP)if(tree[k]!=null)t[k]=tree[k];try{idb.transaction('kv','readwrite').objectStore('kv').put({t,at:Date.now()},'ws:'+ws)}catch(e){console.error(e)}},1200)}
+ /* --- 送信待ち（localStorage。ほかのタブとも共有） --- */
+ const qk=()=>'mapTool.queue.'+ws;
+ function qRead(){try{const a=JSON.parse(localStorage.getItem(qk())||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+ function qWrite(a){try{if(a.length)localStorage.setItem(qk(),JSON.stringify(a));else localStorage.removeItem(qk());return true}catch(e){return false}}
+ function qAdd(id,o){const a=qRead();a.push([id,o]);if(!qWrite(a))toast('ブラウザの保存容量がいっぱいで、オフライン中の変更を残せません')}
+ function qDel(id){const a=qRead(),i=a.findIndex(x=>x[0]===id);if(i>=0){a.splice(i,1);qWrite(a)}}
+ function send(id,o){if(!fb){pend.push([id,o]);return}const u={};for(const[k,v]of Object.entries(o))u[base+k]=v;fb.ref().update(u).then(()=>qDel(id),e=>{console.error(e);qDel(id);toast('保存できなかった変更がありました')})}
+ /* --- Firebaseにつなぐ --- */
+ async function connect(){if(fb||connecting)return;connecting=true;
+  try{await loadFirebase();if(!firebase.apps.length)firebase.initializeApp(cfg0);fb=firebase.database()}catch(e){console.error(e);connecting=false;return}
+  fb.ref('.info/connected').on('value',s=>{conn=!!s.val();connFns.forEach(f=>f(conn))});
+  for(const[id,o]of pend.splice(0))send(id,o);
+  const loaded=new Set();
+  for(const k of SYNC){const r=fb.ref(base+k);
+   r.once('value').then(s=>{apply({[k]:s.val()});if(k!=='presence')saveCache();loaded.add(k);if(loaded.size===SYNC.length)setReady();
+    r.on('child_added',c=>{apply({[k+'/'+c.key]:c.val()});if(k!=='presence')saveCache()});
+    r.on('child_changed',c=>{apply({[k+'/'+c.key]:c.val()});if(k!=='presence')saveCache()});
+    r.on('child_removed',c=>{apply({[k+'/'+c.key]:null});if(k!=='presence')saveCache()})},e=>console.error(e))}}
  return{
   mode:'local',
-  async init(ws){
+  async init(w){ws=w;
    const cfg=window.FIREBASE_CONFIG;
-   if(cfg&&cfg.databaseURL){try{await loadFirebase();if(!firebase.apps.length)firebase.initializeApp(cfg);fb=firebase.database();base='ws/'+ws+'/';this.mode='firebase';this.url=cfg.databaseURL.replace(/\/$/,'');return}catch(e){console.error(e);toast('Firebaseにつながらないので、このブラウザだけに保存します')}}
+   if(cfg&&cfg.databaseURL){cfg0=cfg;base='ws/'+ws+'/';this.mode='firebase';this.url=cfg.databaseURL.replace(/\/$/,'');
+    idb=await idbOpen();const c=await idbGet('ws:'+ws);if(c&&c.t&&typeof c.t==='object')tree=c.t;
+    for(const[id,o]of qRead()){for(const[p,v]of Object.entries(o||{}))put(p,v);pend.push([id,o])}
+    if(c)setReady();
+    window.addEventListener('online',()=>connect());
+    connect();return}
    key='mapTool.ws.'+ws;try{tree=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){tree={}}
    try{bc=new BroadcastChannel(key);bc.onmessage=e=>{if(e.data&&typeof e.data==='object')localWrite(e.data,true)}}catch(e){}
-  },
-  listen(path,h,err){
-   if(fb){const r=fb.ref(base+path),offs=[];if(h.value){const f=s=>h.value(s.val());r.on('value',f,err);offs.push(()=>r.off('value',f))}for(const ev of['added','changed','removed'])if(h[ev]){const n='child_'+ev,f=s=>h[ev](s.key,s.val());r.on(n,f,err);offs.push(()=>r.off(n,f))}return()=>offs.forEach(f=>f())}
-   const l={path,h,prev:new Map()};lis.add(l);setTimeout(()=>{if(lis.has(l))fire(l)},0);return()=>lis.delete(l)},
-  update(obj){if(fb){const o={};for(const[k,v]of Object.entries(obj))o[base+k]=v===undefined?null:v;return fb.ref().update(o)}localWrite(obj);return Promise.resolve()},
-  once(path){if(fb)return fb.ref(base+path).once('value').then(s=>s.val());return Promise.resolve(get(path))},
-  onConn(fn){if(fb){fb.ref('.info/connected').on('value',s=>fn(!!s.val()))}else fn(true)},
-  presence(cid,data){if(fb){const r=fb.ref(base+'presence/'+cid);if(!this._od){r.onDisconnect().remove();this._od=1}return r.set(data).catch(()=>{})}localWrite({['presence/'+cid]:data})},
-  leave(cid){if(fb)fb.ref(base+'presence/'+cid).remove();else localWrite({['presence/'+cid]:null})}
+   setReady()},
+  listen(path,h){const l={path,h,prev:new Map()};lis.add(l);if(ready)setTimeout(()=>{if(lis.has(l))fire(l)},0);return()=>lis.delete(l)},
+  update(obj){const o={};for(const[k,v]of Object.entries(obj))o[k]=v===undefined?null:v;
+   if(this.mode!=='firebase'){localWrite(o);return Promise.resolve()}
+   apply(o);saveCache();const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);qAdd(id,o);send(id,o);return Promise.resolve()},
+  async once(path){await whenReady();const v=get(path);return v==null?null:JSON.parse(JSON.stringify(v))},
+  onConn(fn){if(this.mode!=='firebase')return fn(true);connFns.push(fn);fn(conn)},
+  pending(){return this.mode==='firebase'?qRead().length:0},
+  presence(cid,data){if(fb){const r=fb.ref(base+'presence/'+cid);if(!this._od){r.onDisconnect().remove();this._od=1}return r.set(data).catch(()=>{})}if(this.mode!=='firebase')localWrite({['presence/'+cid]:data})},
+  leave(cid){if(fb)fb.ref(base+'presence/'+cid).remove();else if(this.mode!=='firebase')localWrite({['presence/'+cid]:null})}
  }})();
 function loadScript(src){return new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ng;document.head.append(s)})}
 async function loadFirebase(){if(window.firebase&&firebase.database)return;const v='10.12.2';
@@ -1299,13 +1336,14 @@ $('#pjInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefaul
 $('#pjOk').onclick=()=>{const n=$('#pjInput').value.trim().slice(0,40);if(!n)return toast('名前を入れてね');DB.update({'meta/name':n}).then(()=>toast('プロジェクト名を「'+n+'」にしました')).catch(()=>toast('保存できませんでした'));$('#dProj').close()};
 function setProjName(n){st.projName=n;$('#hProjName').textContent=n;$('#hProj').hidden=!n;$('#pjName').textContent=n||'—';updUI()}
 async function boot(){
+ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
  renderPal();setTool('pen');updZoom();
  if(!window.FIREBASE_CONFIG){const b=$('#banner');b.hidden=false;b.textContent='いまは「このブラウザだけに保存」モードです（Firebaseを設定するとリンクで共同編集できます）'}
  const q=new URLSearchParams(location.search);const ws=(q.get('ws')||'').toLowerCase();
  if(!/^[a-z0-9]{6,32}$/.test(ws)){status('local','プロジェクトを選んでね');landing();return}
  st.ws=ws;try{st.cid=sessionStorage.getItem('mapTool.cid')||rnd(10);sessionStorage.setItem('mapTool.cid',st.cid)}catch(e){st.cid=rnd(10)}
  status('loading');await DB.init(ws);
- DB.onConn(on=>{st.online=on;status(on?'ok':'err',on?null:'オフライン（つながったら自動で保存）')});
+ DB.onConn(on=>{st.online=on;status(on?'ok':'err',on?null:'オフライン（この端末に保存中。つながったら自動で送ります）')});
  const isNew=q.get('new')==='1';
  if(isNew){let nm='';try{nm=sessionStorage.getItem('mapTool.newName')||'';sessionStorage.removeItem('mapTool.newName')}catch(e){}await DB.update({meta:{name:nm||'名前のないプロジェクト',createdAt:Date.now()}}).catch(()=>{});history.replaceState(null,'','?ws='+ws)}
  let gotMaps=false;
