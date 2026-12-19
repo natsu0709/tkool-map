@@ -576,7 +576,7 @@ const DB=(()=>{
  /* --- このローカルモード（Firebase設定なし） --- */
  function localWrite(obj,from){apply(obj);clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(key,JSON.stringify(tree))}catch(e){toast('このブラウザの保存容量がいっぱいです')}},300);if(!from&&bc)bc.postMessage(obj)}
  /* --- 手元のコピー（IndexedDB） --- */
- function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open('mapTool',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+ function idbOpen(v){return new Promise(res=>{try{const r=v?indexedDB.open('mapTool',v):indexedDB.open('mapTool');r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('kv'))r.result.createObjectStore('kv')};r.onsuccess=()=>{const d=r.result;if(d.objectStoreNames.contains('kv'))return res(d);const nv=d.version+1;d.close();if(v)return res(null);idbOpen(nv).then(res)};r.onerror=()=>res(null)}catch(e){res(null)}})}
  function idbGet(k){return new Promise(res=>{if(!idb)return res(null);try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
  function saveCache(){clearTimeout(saveT);saveT=setTimeout(()=>{if(!idb)return;const t={};for(const k of KEEP)if(tree[k]!=null)t[k]=tree[k];try{idb.transaction('kv','readwrite').objectStore('kv').put({t,at:Date.now()},'ws:'+ws)}catch(e){console.error(e)}},1200)}
  /* --- 送信待ち（localStorage。ほかのタブとも共有） --- */
