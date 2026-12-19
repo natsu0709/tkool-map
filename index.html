@@ -468,7 +468,9 @@ input[type=range]{accent-color:var(--ac)}
       <div class="chips" id="cBase"></div>
       <h3>肌の色</h3>
       <div class="sw" id="cSkin" style="grid-template-columns:repeat(9,minmax(0,1fr))"></div>
-      <label class="ck" style="font-size:13px!important"><input type="checkbox" id="cMirror" checked>右向きは左向きを反転して使う</label>
+      <label class="ck" style="font-size:13px!important"><input type="checkbox" id="cMirror" checked>左右を連動させる（右向きは左向きの反転）</label>
+      <label class="ck" id="cSoloL" style="font-size:13px!important"><input type="checkbox" id="cSolo">片方だけに描く（左右の細かい違い用）</label>
+      <div class="mute" id="cSoloH" style="font-size:12px;line-height:1.5"></div>
     </div>
     <div class="tonly" style="display:flex;flex-direction:column;gap:7px">
       <h3>大きさ</h3>
@@ -1049,7 +1051,7 @@ function peFit(){if(!PW)return;pe.z=clamp(Math.floor(Math.min((PW-30)/pe.W,(PH-3
 function peFitZ(){return PW?clamp(Math.floor(Math.min((PW-30)/pe.W,(PH-30)/pe.H)*10)/10,1,60):1}
 function peClamp(){if(!PW)return;const w=pe.W*pe.z,h=pe.H*pe.z,m=30;pe.px=w+2*m<=PW?(PW-w)/2:clamp(pe.px,PW-w-m,m);pe.py=h+2*m<=PH?(PH-h)/2:clamp(pe.py,PH-h-m,m)}
 function peZoom(z,x=PW/2,y=PH/2){z=clamp(z,peFitZ(),60);const cx=(x-pe.px)/pe.z,cy=(y-pe.py)/pe.z;pe.z=z;pe.px=x-cx*z;pe.py=y-cy*z;peClamp();peNeed()}
-function peDraw(){pRaf=0;const g=pctx;g.setTransform(pdpr,0,0,pdpr,0,0);g.clearRect(0,0,PW,PH);const z=pe.z,X=pe.px,Y=pe.py,w=pe.W*z,h=pe.H*z;g.imageSmoothingEnabled=false;
+function peDraw(){pRaf=0;charSync();const g=pctx;g.setTransform(pdpr,0,0,pdpr,0,0);g.clearRect(0,0,PW,PH);const z=pe.z,X=pe.px,Y=pe.py,w=pe.W*z,h=pe.H*z;g.imageSmoothingEnabled=false;
  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(X+4,Y+6,w,h);
  if(pe.under==='checker'){if(!pChk){const k=mk(16),kg=k.getContext('2d');R(kg,'#f6f7f9',0,0,16,16);R(kg,'#e4e6ec',0,0,8,8);R(kg,'#e4e6ec',8,8,8,8);pChk=g.createPattern(k,'repeat')}g.fillStyle=pChk;g.fillRect(X,Y,w,h)}
  else{const u=timg(pe.under);for(let ty=0;ty<pe.th;ty++)for(let tx=0;tx<pe.tw;tx++)g.drawImage(u,X+tx*pe.n*z,Y+ty*pe.n*z,pe.n*z,pe.n*z)}
@@ -1062,7 +1064,7 @@ function peDraw(){pRaf=0;const g=pctx;g.setTransform(pdpr,0,0,pdpr,0,0);g.clearR
  const hv=pe.hover;if(hv&&hv.x>=0&&hv.y>=0&&hv.x<pe.W&&hv.y<pe.H&&pe.tool!=='hand'){const b=['pen','eraser'].includes(pe.tool)?pe.br:1,o=Math.floor((b-1)/2);g.strokeStyle='#ff5c8d';g.lineWidth=1.5;g.strokeRect(X+(hv.x-o)*z+.5,Y+(hv.y-o)*z+.5,b*z-1,b*z-1)}
  $('#pinfo').textContent=(hv&&hv.x>=0&&hv.y>=0&&hv.x<pe.W&&hv.y<pe.H?`(${hv.x}, ${hv.y})　`:'')+Math.round(z*100)+'%';
  peThumbs()}
-let thT=0;function peThumbs(){clearTimeout(thT);thT=setTimeout(()=>{if(pe.char){pe.char.frames=buildFrames(pe.char.L,pe.char.mirror,pe.char.hip);drawCharPv();return}const p1=$('#pv1'),s=Math.min(1,150/Math.max(pe.W,pe.H));const w=Math.max(1,Math.round(pe.W*s)),h=Math.max(1,Math.round(pe.H*s));p1.width=w;p1.height=h;const sc=pe.W<=48&&pe.H<=48?2:1;p1.style.width=w*sc+'px';p1.style.height=h*sc+'px';const g1=p1.getContext('2d');g1.imageSmoothingEnabled=s<1;g1.drawImage(img,0,0,w,h);
+let thT=0;function peThumbs(){clearTimeout(thT);thT=setTimeout(()=>{if(pe.char){charSync();pe.char.frames=buildFrames(pe.char.L,pe.char.mirror,pe.char.hip,pe.char.P);drawCharPv();return}const p1=$('#pv1'),s=Math.min(1,150/Math.max(pe.W,pe.H));const w=Math.max(1,Math.round(pe.W*s)),h=Math.max(1,Math.round(pe.H*s));p1.width=w;p1.height=h;const sc=pe.W<=48&&pe.H<=48?2:1;p1.style.width=w*sc+'px';p1.style.height=h*sc+'px';const g1=p1.getContext('2d');g1.imageSmoothingEnabled=s<1;g1.drawImage(img,0,0,w,h);
  const p3=$('#pv3'),und=pe.under==='checker'?'grass':pe.under;const single=pe.tw===1&&pe.th===1;const rep=single?3:1,uw=pe.W*rep,uh=pe.H*rep,s3=Math.min(1,150/Math.max(uw,uh));p3.width=Math.round(uw*s3);p3.height=Math.round(uh*s3);p3.style.width=p3.width*(uw<=72?2:1)+'px';p3.style.height=p3.height*(uw<=72?2:1)+'px';
  const g3=p3.getContext('2d');g3.imageSmoothingEnabled=false;const tn=pe.n*s3;for(let y=0;y<pe.th*rep;y++)for(let x=0;x<pe.tw*rep;x++)g3.drawImage(timg(und),x*tn,y*tn,tn,tn);for(let y=0;y<rep;y++)for(let x=0;x<rep;x++)g3.drawImage(img,x*pe.W*s3,y*pe.H*s3,pe.W*s3,pe.H*s3)},60)}
 function peResize(n,tw,th,resample){const oW=pe.W,oH=pe.H,od=pe.d;pe.n=n;pe.tw=tw;pe.th=th;pe.W=n*tw;pe.H=n*th;const nd=new Uint32Array(pe.W*pe.H);
@@ -1114,13 +1116,14 @@ let myCols=(()=>{try{const a=JSON.parse(ls.get('mycolors','[]'));return Array.is
 function addMyColor(h8){if(SW.includes(h8.slice(0,7))&&h8.endsWith('ff'))return;if(myCols[0]===h8)return;myCols=[h8,...myCols.filter(x=>x!==h8)].slice(0,48);ls.set('mycolors',JSON.stringify(myCols));renderMy()}
 function renderMy(){$('#tMy').replaceChildren(...(myCols.length?myCols.map(c=>el('button',{type:'button',style:'background:'+c,title:c,class:pe.col===c.slice(0,7)?'on':'',onclick:e=>{if(e.altKey){myCols=myCols.filter(x=>x!==c);ls.set('mycolors',JSON.stringify(myCols));renderMy();return}pe.col=c.slice(0,7);pe.al=Math.max(5,Math.round(parseInt(c.slice(7,9),16)/2.55));syncCol();if(['eraser','picker','hand'].includes(pe.tool))peTool('pen')}})):[el('span',{class:'mute',style:'grid-column:1/-1;font-size:12px',text:'色相環で作った色で描くと、ここに貯まっていきます'})]))}
 function peTool(t){pe.tool=t;for(const b of $$('#ptools [data-pt]'))b.classList.toggle('on',b.dataset.pt===t);pvw.style.cursor=t==='hand'?'grab':''}
-function peHist(){pe.hist.push(pe.d.slice());if(pe.hist.length>(pe.d.length>65536?25:80))pe.hist.shift();pe.fut=[]}
+function peSnap(){const a=pe.d.slice(),ch=pe.char;if(ch&&ch.mirror&&(ch.dir==='left'||ch.dir==='right')){a.Lft=ch.L.left[ch.layer].slice();a.P=ch.P[ch.layer].slice()}return a}
+function peHist(){charSync();pe.hist.push(peSnap());if(pe.hist.length>(pe.d.length>65536?25:80))pe.hist.shift();pe.fut=[]}
 const curU=()=>hex2u(pe.col+Math.round(pe.al*2.55).toString(16).padStart(2,'0'));
 function plot(x,y,er,br=pe.br){const u=er?0:curU(),o=Math.floor((br-1)/2);for(let dy=0;dy<br;dy++)for(let dx=0;dx<br;dx++){const X=x-o+dx,Y=y-o+dy;setPx(X,Y,u);if(pe.mir)setPx(pe.W-1-X,Y,u)}}
 function pline(a,b,fn){let x=a.x,y=a.y;const dx=Math.abs(b.x-x),dy=-Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;let er=dx+dy;for(let i=0;i<3000;i++){fn(x,y);if(x===b.x&&y===b.y)break;const e2=2*er;if(e2>=dy){er+=dy;x+=sx}if(e2<=dx){er+=dx;y+=sy}}}
 function prect(a,b,filled){const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(filled||x===x0||x===x1||y===y0||y===y1)plot(x,y,false,1)}
 function pfill(k){const W=pe.W,i0=k.y*W+k.x,tg=pe.d[i0],u=curU();if(tg===u)return;const s=[i0];while(s.length){const i=s.pop();if(pe.d[i]!==tg)continue;pe.d[i]=u;const x=i%W,y=(i-x)/W;if(x>0)s.push(i-1);if(x<W-1)s.push(i+1);if(y>0)s.push(i-W);if(y<pe.H-1)s.push(i+W)}rebuildImg()}
-function restore(d){pe.d=d;if(pe.char)pe.char.L[pe.char.dir][pe.char.layer]=d;rebuildImg()}
+function restore(d){pe.d=d;const ch=pe.char;if(ch){if(d.P&&ch.mirror&&(ch.dir==='left'||ch.dir==='right')){ch.P[ch.layer]=d.P.slice();if(ch.dir==='left')ch.L.left[ch.layer]=d;else{ch.L.left[ch.layer]=d.Lft.slice();pe.d=rcomp(ch.L.left[ch.layer],ch.P[ch.layer])}pe.shadow=pe.d.slice()}else if(!(ch.dir==='right'&&ch.mirror))ch.L[ch.dir][ch.layer]=d;ch.cv={}}rebuildImg()}
 function ppos(e){const r=pcv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 function pcell(p){return{x:Math.floor((p.x-pe.px)/pe.z),y:Math.floor((p.y-pe.py)/pe.z)}}
 pcv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1153,7 +1156,7 @@ $('#pMir').onclick=e=>{pe.mir=!pe.mir;e.currentTarget.classList.toggle('on',pe.m
 $('#pGrid').onclick=e=>{pe.grid=!pe.grid;e.currentTarget.classList.toggle('on',pe.grid);peNeed()};
 $('#pBr').onchange=e=>{pe.br=+e.target.value};
 $('#pZin').onclick=()=>peZoom(pe.z*1.4);$('#pZout').onclick=()=>peZoom(pe.z/1.4);$('#pFit').onclick=peFit;
-const pUndo=()=>{const p=pe.hist.pop();if(!p)return;pe.fut.push(pe.d);restore(p);renderSw();peNeed()},pRedo=()=>{const f=pe.fut.pop();if(!f)return;pe.hist.push(pe.d);restore(f);renderSw();peNeed()};
+const pUndo=()=>{charSync();const p=pe.hist.pop();if(!p)return;pe.fut.push(peSnap());restore(p);renderSw();peNeed()},pRedo=()=>{charSync();const f=pe.fut.pop();if(!f)return;pe.hist.push(peSnap());restore(f);renderSw();peNeed()};
 $('#pUndo').onclick=pUndo;$('#pRedo').onclick=pRedo;
 $('#dPix').addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?pRedo():pUndo();return}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();pRedo();return}if(e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key===' '){pe.space=true;pvw.classList.add('grab');e.preventDefault();return}const m={b:'pen',e:'eraser',g:'fill',i:'picker',l:'line',u:'rect',h:'hand'};if(m[k])peTool(m[k]);else if(k==='m')$('#pMir').click();else if(k==='+'||k===';'||k==='=')peZoom(pe.z*1.4);else if(k==='-')peZoom(pe.z/1.4);else if(k==='0')peFit()});
@@ -1210,39 +1213,55 @@ function makeBody(type,skin,dir){const c=mk(CN),g=c.getContext('2d');g.fillStyle
 const u32c=a=>{const c=mk(CN),g=c.getContext('2d'),im=g.createImageData(CN,CN),D=im.data;for(let i=0;i<a.length;i++){const u=a[i];if(!u)continue;D[i*4]=u>>>24;D[i*4+1]=(u>>>16)&255;D[i*4+2]=(u>>>8)&255;D[i*4+3]=u&255}g.putImageData(im,0,0);return c};
 function encLayer(a){if(!a||!a.some(u=>u))return null;const hx=new Array(a.length);for(let i=0;i<a.length;i++)hx[i]=a[i]?u2hex(a[i]):null;return encode(hx)}
 function decLayer(o){const a=new Uint32Array(CN*CN);if(!o||typeof o.px!=='string'||o.px.length!==CN*CN||!Array.isArray(o.pal))return a;const pal=o.pal.map(h=>/^#[0-9a-f]{8}$/i.test(h)?hex2u(h):0);for(let i=0;i<a.length;i++){const k=CH.indexOf(o.px[i]);if(k>=0)a[i]=pal[k]||0}return a}
+/* 右向き＝左向きの反転に「右だけの描き足し」(P)を重ねる。Pの1は「右だけ消す」 */
+function rcomp(left,P){const r=new Uint32Array(CN*CN);for(let y=0;y<CN;y++)for(let x=0;x<CN;x++){const i=y*CN+x,p=P?P[i]:0;r[i]=p?(p===1?0:p):(left?left[y*CN+CN-1-x]:0)}return r}
 function validChar(v){return v&&typeof v.name==='string'&&v.dirs&&typeof v.dirs==='object'}
 function mirrorC(src){const c=mk(CN),g=c.getContext('2d');g.translate(CN,0);g.scale(-1,1);g.drawImage(src,0,0);return c}
 function stepC(base,hip,leftUp){const c=mk(CN),g=c.getContext('2d');if(hip>=46){g.drawImage(base,0,-1);return c}const lh=CN-hip;
  g.drawImage(base,0,hip,24,lh,0,hip-(leftUp?2:0),24,lh);g.drawImage(base,24,hip,24,lh,24,hip-(leftUp?0:2),24,lh);g.drawImage(base,0,0,CN,hip,0,-1,CN,hip);g.drawImage(base,0,hip-1,CN,1,0,hip-1,CN,1);return c}
-function buildFrames(L,mirror,hip){const f={};for(const d of CDIRS){if(d==='right'&&mirror)continue;const base=mk(CN),g=base.getContext('2d');for(const[k]of CLAY)if(L[d]&&L[d][k])g.drawImage(u32c(L[d][k]),0,0);f[d]=[base,stepC(base,hip,true),stepC(base,hip,false)]}
- if(mirror)f.right=f.left.map(mirrorC);return f}
-function charFrames(id){const k='chf:'+id;let f=cache.get(k);if(f)return f;let L,mir=true,hip=34;
+function buildFrames(L,mirror,hip,P){const f={},hasP=mirror&&P&&CLAY.some(([k])=>P[k]&&P[k].some(u=>u));for(const d of CDIRS){if(d==='right'&&mirror&&!hasP)continue;const base=mk(CN),g=base.getContext('2d');
+  for(const[k]of CLAY){const a=d==='right'&&mirror?rcomp(L.left&&L.left[k],P[k]):L[d]&&L[d][k];if(a)g.drawImage(u32c(a),0,0)}
+  f[d]=d==='right'&&mirror?[base,stepC(base,hip,false),stepC(base,hip,true)]:[base,stepC(base,hip,true),stepC(base,hip,false)]}
+ if(mirror&&!hasP)f.right=f.left.map(mirrorC);return f}
+function charFrames(id){const k='chf:'+id;let f=cache.get(k);if(f)return f;let L,mir=true,hip=34,P=null;
  if(id==='__default'){L={};for(const d of CDIRS){const b=makeBody('chibi',SKINS[1],d);L[d]={body:b.d};hip=b.hip}mir=false}
- else{const c=st.chars.get(id);if(!c)return null;mir=c.mirror!==false;hip=int(c.hip,8,48)?c.hip:34;L={};for(const d of CDIRS){L[d]={};const o=c.dirs[d]||{};for(const[l]of CLAY)if(o[l])L[d][l]=decLayer(o[l])}}
- f=buildFrames(L,mir,hip);cache.set(k,f);return f}
+ else{const c=st.chars.get(id);if(!c)return null;mir=c.mirror!==false;hip=int(c.hip,8,48)?c.hip:34;L={};for(const d of CDIRS){L[d]={};const o=c.dirs[d]||{};for(const[l]of CLAY)if(o[l])L[d][l]=decLayer(o[l])}
+  if(mir&&c.rp)P=L.right;}
+ f=buildFrames(L,mir,hip,P);cache.set(k,f);return f}
 function charInval(id){cache.delete('chf:'+id);cache.delete('ch:'+id)}
 /* キャラエディタ（ドット絵エディタを使い回す） */
-function charOpen(id,copy){const c=id&&st.chars.get(id);const ch={id:c&&!copy?id:null,kind:c?c.kind||'player':'player',base:c&&c.base?{...c.base}:{type:'chibi',skin:SKINS[1]},hip:c&&int(c.hip,8,48)?c.hip:34,mirror:c?c.mirror!==false:true,dir:'down',layer:'cloth',vis:{body:1,cloth:1,face:1,hair:1,extra:1},L:{},cv:{},af:0,onion:{on:true,dir:'auto',al:35}};
+function charOpen(id,copy){const c=id&&st.chars.get(id);const ch={id:c&&!copy?id:null,kind:c?c.kind||'player':'player',base:c&&c.base?{...c.base}:{type:'chibi',skin:SKINS[1]},hip:c&&int(c.hip,8,48)?c.hip:34,mirror:c?c.mirror!==false:true,solo:false,P:{},dir:'down',layer:'cloth',vis:{body:1,cloth:1,face:1,hair:1,extra:1},L:{},cv:{},af:0,onion:{on:true,dir:'auto',al:35}};
  for(const d of CDIRS){ch.L[d]={};const o=c&&c.dirs[d]||{};for(const[k]of CLAY)ch.L[d][k]=o[k]?decLayer(o[k]):new Uint32Array(CN*CN)}
+ for(const[k]of CLAY){if(ch.mirror&&c&&c.rp){ch.P[k]=ch.L.right[k];ch.L.right[k]=new Uint32Array(CN*CN)}else ch.P[k]=new Uint32Array(CN*CN)}
  if(!c)regenBody(ch,true);
- pe.char=ch;pe.editId=null;pe.grp=null;pe.n=CN;pe.tw=pe.th=1;pe.W=pe.H=CN;pe.d=ch.L.down.cloth;pe.hist=[];pe.fut=[];rebuildImg();
+ pe.char=ch;pe.editId=null;pe.grp=null;pe.n=CN;pe.tw=pe.th=1;pe.W=pe.H=CN;pe.d=ch.L.down.cloth;pe.shadow=pe.d.slice();pe.hist=[];pe.fut=[];rebuildImg();
  $('#dPix').classList.add('char');$('#pTitle').textContent=ch.id?'キャラを編集':(copy?'キャラをアレンジ':'キャラを描く');$('#tName').value=c?(c.name+(copy?'（アレンジ）':'')).slice(0,24):'';$('#tName').placeholder='勇者アレン';
  $('#tOk').textContent=ch.id?'上書き保存':'キャラを保存';$('#tDel').hidden=!(ch.id&&mineT(c));$('#tDup').hidden=!ch.id;$('#pvT').textContent='プレビュー（歩き ／ 4方向）';
  const ground=[...BI.filter(b=>b.l==='g').map(b=>[b.id,b.n])];$('#tUnder').replaceChildren(el('option',{value:'checker'},'透明（市松模様）'),...ground.map(([k,n])=>el('option',{value:k},n)));if(!ground.some(g=>g[0]===pe.under))pe.under='checker';$('#tUnder').value=pe.under;
  renderCharUI();renderSw();renderMy();syncCol();$('#dPix').showModal();PW=0;requestAnimationFrame(()=>{const r=pcv.getBoundingClientRect();PW=r.width;PH=r.height;pcv.width=Math.round(PW*pdpr);pcv.height=Math.round(PH*pdpr);peFit();peThumbs()})}
-function regenBody(ch,all){const dirs=all?CDIRS:[ch.dir];for(const d of dirs){const b=ch.base.type==='blank'?{d:new Uint32Array(CN*CN),hip:40}:makeBody(ch.base.type,ch.base.skin,d);ch.L[d].body=b.d;ch.hip=b.hip}ch.cv={};if(pe.char===ch&&ch.layer==='body')pe.d=ch.L[ch.dir].body}
-function charSel(dir,layer){const ch=pe.char;if(dir)ch.dir=dir;if(layer)ch.layer=layer;ch.cv={};pe.d=ch.L[ch.dir][ch.layer];pe.hist=[];pe.fut=[];rebuildImg();renderCharUI();peNeed()}
+function regenBody(ch,all){const dirs=all?CDIRS:[ch.dir];for(const d of dirs){const b=ch.base.type==='blank'?{d:new Uint32Array(CN*CN),hip:40}:makeBody(ch.base.type,ch.base.skin,d);ch.L[d].body=b.d;ch.hip=b.hip}ch.cv={};if(pe.char===ch&&ch.layer==='body'){pe.d=curBuf(ch);pe.shadow=pe.d.slice()}}
+const curBuf=ch=>ch.dir==='right'&&ch.mirror?rcomp(ch.L.left[ch.layer],ch.P[ch.layer]):ch.L[ch.dir][ch.layer];
+/* 左右連動中の描き込みを反映。ふつうは両方に、「片方だけ」なら描いた側だけ */
+function charSync(){const ch=pe.char;if(!ch||!ch.mirror||(ch.dir!=='left'&&ch.dir!=='right'))return;const sh=pe.shadow,d=pe.d;if(!sh||sh.length!==d.length){pe.shadow=d.slice();return}
+ const L=ch.L.left[ch.layer],P=ch.P[ch.layer];let any=false;
+ for(let i=0;i<d.length;i++){if(d[i]===sh[i])continue;any=true;const x=i%CN,mi=i-x+CN-1-x,v=d[i];
+  if(ch.dir==='left'){if(ch.solo){if(!P[mi])P[mi]=sh[i]||1}else P[mi]=0;if(P[mi]&&(P[mi]===1?0:P[mi])===L[i])P[mi]=0}
+  else{if(ch.solo)P[i]=v||1;else{L[mi]=v;P[i]=0}if(P[i]&&(P[i]===1?0:P[i])===L[mi])P[i]=0}}
+ pe.shadow=d.slice();if(any)ch.cv={}}
+function charSel(dir,layer){charSync();const ch=pe.char;if(dir)ch.dir=dir;if(layer)ch.layer=layer;ch.cv={};pe.d=curBuf(ch);pe.shadow=pe.d.slice();pe.hist=[];pe.fut=[];rebuildImg();renderCharUI();peNeed()}
 const DNAME={down:'下向き',left:'左向き',right:'右向き',up:'上向き'};
 function onionDir(){const ch=pe.char;if(!ch)return null;let d=ch.onion.dir;if(d==='auto')d={up:'down',down:'up',left:'down',right:'left'}[ch.dir];return d===ch.dir?null:d}
-function dirLayer(d,k){const ch=pe.char;if(d==='right'&&ch.mirror){const s=ch.L.left[k],r=new Uint32Array(CN*CN);for(let y=0;y<CN;y++)for(let x=0;x<CN;x++)r[y*CN+x]=s[y*CN+CN-1-x];return r}return ch.L[d][k]}
+function dirLayer(d,k){const ch=pe.char;if(d==='right'&&ch.mirror)return rcomp(ch.L.left[k],ch.P[k]);return ch.L[d][k]}
 function onionC(d){const ch=pe.char,key='on:'+d;if(!ch.cv[key]){const c=mk(CN),g=c.getContext('2d');for(const[k]of CLAY)if(ch.vis[k])g.drawImage(u32c(dirLayer(d,k)),0,0);ch.cv[key]=c}return ch.cv[key]}
 function renderOnion(){const ch=pe.char,o=ch.onion;$('#oOn').checked=o.on;$('#oDir').replaceChildren(el('option',{value:'auto'},'おまかせ（'+DNAME[onionDir()||'down']+'）'),...CDIRS.filter(d=>d!==ch.dir).map(d=>el('option',{value:d},DNAME[d])));$('#oDir').value=o.dir===ch.dir?'auto':o.dir;$('#oAl').value=o.al;$('#oAlT').textContent=o.al+'%';$('#oCopy').disabled=!o.on}
 $('#oOn').onchange=e=>{pe.char.onion.on=e.target.checked;renderOnion();peNeed()};
 $('#oDir').onchange=e=>{pe.char.onion.dir=e.target.value;renderOnion();peNeed()};
 $('#oAl').oninput=e=>{pe.char.onion.al=+e.target.value;$('#oAlT').textContent=e.target.value+'%';peNeed()};
 $('#oCopy').onclick=()=>{const ch=pe.char,d=onionDir();if(!d)return;const src=dirLayer(d,ch.layer);if(!src.some(u=>u))return toast(DNAME[d]+'の「'+CLAY.find(([k])=>k===ch.layer)[1]+'」層は空っぽです');peHist();restore(src.slice());renderSw();peNeed();toast(DNAME[d]+'の「'+CLAY.find(([k])=>k===ch.layer)[1]+'」をコピーしました')};
-function layerC(dir,k){const ch=pe.char,key=dir+k;if(!ch.cv[key])ch.cv[key]=u32c(ch.L[dir][k]);return ch.cv[key]}
-function renderCharUI(){const ch=pe.char;for(const b of $$('#cDir button')){b.classList.toggle('on',b.dataset.d===ch.dir);b.disabled=b.dataset.d==='right'&&ch.mirror;b.title=b.disabled?'左向きを反転して使っています':''}
+function layerC(dir,k){const ch=pe.char,key=dir+k;if(!ch.cv[key])ch.cv[key]=u32c(dirLayer(dir,k));return ch.cv[key]}
+function renderCharUI(){const ch=pe.char;for(const b of $$('#cDir button')){b.classList.toggle('on',b.dataset.d===ch.dir);b.title=ch.mirror&&(b.dataset.d==='right'||b.dataset.d==='left')?'左右連動中（描くと反対側にも反映）':''}
+ const lr=ch.mirror&&(ch.dir==='left'||ch.dir==='right');$('#cSoloL').hidden=!ch.mirror;$('#cSolo').checked=ch.solo;$('#cSolo').disabled=!lr;
+ $('#cSoloH').textContent=!ch.mirror?'':!lr?'左向き・右向きのときに使えます':ch.solo?(ch.dir==='left'?'いまは左向きだけに描きます':'いまは右向きだけに描きます'):'いまは左右の両方に描きます';
  $('#cLayers').replaceChildren(...CLAY.map(([k,n])=>el('span',{class:'lchip'+(ch.layer===k?' on':'')},el('button',{type:'button',onclick:()=>charSel(null,k)},n),el('button',{type:'button',class:'eye',title:'表示/非表示',onclick:()=>{ch.vis[k]=ch.vis[k]?0:1;ch.cv={};renderCharUI();peNeed()}},ch.vis[k]?'●':'○'))));
  for(const b of $$('#cKind button'))b.classList.toggle('on',b.dataset.k===ch.kind);
  const bl=BASES[ch.kind==='monster'?'monster':'human'];$('#cBase').replaceChildren(...bl.map(([k,n])=>el('button',{type:'button',class:'chip'+(ch.base.type===k?' on':''),onclick:()=>{if(ch.base.type===k&&!confirmRegen())return;ch.base.type=k;regenBody(ch,true);charSel();peThumbs()}},n)));
@@ -1250,15 +1269,19 @@ function renderCharUI(){const ch=pe.char;for(const b of $$('#cDir button')){b.cl
  $('#cMirror').checked=ch.mirror;renderOnion()}
 let regenArm=0;function confirmRegen(){if(regenArm)return true;regenArm=1;toast('もう一度押すと素体を描き直します（素体の層だけ）');setTimeout(()=>regenArm=0,3000);return false}
 $('#cDir').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)charSel(b.dataset.d)};
+$('#cSolo').onchange=e=>{charSync();pe.char.solo=e.target.checked;renderCharUI()};
 $('#cKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;const ch=pe.char;const was=ch.kind;ch.kind=b.dataset.k;if((was==='monster')!==(ch.kind==='monster')){ch.base.type=ch.kind==='monster'?'slime':'chibi';regenBody(ch,true);charSel()}renderCharUI();peThumbs()};
-$('#cMirror').onchange=e=>{const ch=pe.char;ch.mirror=e.target.checked;if(!ch.mirror){for(const[k]of CLAY){const s=ch.L.left[k],r=new Uint32Array(CN*CN);for(let y=0;y<CN;y++)for(let x=0;x<CN;x++)r[y*CN+x]=s[y*CN+CN-1-x];ch.L.right[k]=r}toast('左向きを反転して右向きにコピーしました。右向きも描けます')}else if(ch.dir==='right')ch.dir='left';charSel();peThumbs()};
+$('#cMirror').onchange=e=>{charSync();const ch=pe.char;const on=e.target.checked;
+ if(!on){for(const[k]of CLAY){ch.L.right[k]=rcomp(ch.L.left[k],ch.P[k]);ch.P[k]=new Uint32Array(CN*CN)}ch.mirror=false;ch.solo=false;toast('左右の連動を外しました。右向きは別々に描けます')}
+ else{let n=0;for(const[k]of CLAY){const f=rcomp(ch.L.left[k],null),r=ch.L.right[k],P=new Uint32Array(CN*CN);for(let i=0;i<P.length;i++)if(r[i]!==f[i]){P[i]=r[i]||1;n++}ch.P[k]=P;ch.L.right[k]=new Uint32Array(CN*CN)}ch.mirror=true;toast(n?'左右を連動させました。右向きにだけある部分は「片方だけ」の描き足しとして残しています':'左右を連動させました')}
+ pe.hist=[];pe.fut=[];charSel();peThumbs()};
 function drawCharPv(){const ch=pe.char;if(!ch||!ch.frames)return;const f=ch.frames,p1=$('#pv1'),p3=$('#pv3');p1.width=p1.height=CN;p1.style.width=p1.style.height='96px';const g1=p1.getContext('2d');g1.imageSmoothingEnabled=false;g1.clearRect(0,0,CN,CN);
  const und=pe.under==='checker'?null:timg(pe.under);if(und)g1.drawImage(und,0,0,CN,CN);const seq=[0,1,0,2];g1.drawImage(f[ch.dir][seq[ch.af%4]],0,0);
  p3.width=CN*4;p3.height=CN;p3.style.width='192px';p3.style.height='48px';const g3=p3.getContext('2d');g3.imageSmoothingEnabled=false;g3.clearRect(0,0,CN*4,CN);CDIRS.forEach((d,i)=>{if(und)g3.drawImage(und,i*CN,0,CN,CN);g3.drawImage(f[d][0],i*CN,0)})}
 setInterval(()=>{if(pe.char&&$('#dPix').open){pe.char.af++;drawCharPv()}},230);
-async function charSave(asNew){const ch=pe.char,name=($('#tName').value.trim()||'名前なし').slice(0,24);const dirs={};
- for(const d of CDIRS){if(d==='right'&&ch.mirror)continue;const o={};for(const[k]of CLAY){const e=encLayer(ch.L[d][k]);if(e)o[k]=e}if(Object.keys(o).length)dirs[d]=o}
- const id=(!asNew&&ch.id)||rid('ch');const old=st.chars.get(id);const doc={name,kind:ch.kind,base:ch.base,hip:ch.hip,mirror:ch.mirror,dirs,by:st.me.name||'',uid:st.uid,col:st.me.color,at:(old&&old.at)||Date.now()};
+async function charSave(asNew){charSync();const ch=pe.char,name=($('#tName').value.trim()||'名前なし').slice(0,24);const dirs={};
+ for(const d of CDIRS){const o={};for(const[k]of CLAY){const e=encLayer(d==='right'&&ch.mirror?ch.P[k]:ch.L[d][k]);if(e)o[k]=e}if(Object.keys(o).length)dirs[d]=o}
+ const id=(!asNew&&ch.id)||rid('ch');const old=st.chars.get(id);const doc={name,kind:ch.kind,base:ch.base,hip:ch.hip,mirror:ch.mirror,dirs,by:st.me.name||'',uid:st.uid,col:st.me.color,at:(old&&old.at)||Date.now()};if(ch.mirror&&dirs.right)doc.rp=1;
  try{await DB.update({['chars/'+id]:doc})}catch(e){return toast('保存できませんでした')}
  st.chars.set(id,doc);charInval(id);$('#dPix').close();st.cat='e';renderPal();selectTile('ch:'+id);need();
  toast(`「${name}」を保存しました。マップに置いたり、自分のアバターにできます`)}
