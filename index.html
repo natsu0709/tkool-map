@@ -288,6 +288,7 @@ label.ck{flex-direction:row!important;align-items:center;gap:8px;color:var(--ink
 .sw button{aspect-ratio:1;border:1px solid rgba(0,0,0,.12);border-radius:5px;padding:0}
 .sw button.on{outline:2.5px solid var(--ac);outline-offset:1px}
 input[type=range]{accent-color:var(--ac)}
+.acct{border:1px solid var(--line,#e3e5ea);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.acct .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.acct b{font-size:13px}.acct p{margin:0;font-size:12px}.gbtn{display:inline-flex;align-items:center;gap:8px}.gbtn i{width:18px;height:18px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0)}
 .curpv{height:90px;border-radius:14px;background:var(--desk);position:relative;overflow:hidden}
 </style>
 <dialog id="dMap"><form class="dlg" method="dialog">
@@ -324,7 +325,8 @@ input[type=range]{accent-color:var(--ac)}
   <label>カーソルの大きさ <span id="meSzT">100%</span><input type="range" id="meSz" min="60" max="250" step="10" value="100"></label>
   <div class="curpv"><canvas id="mePv" style="width:100%;height:100%"></canvas></div>
   <label>自分のアバター（テストプレイで歩くキャラ）<select id="meAv"></select></label>
-  <p class="mute" style="margin:0;font-size:12px">この設定はこのブラウザに保存されます。</p>
+  <div class="acct" id="meAcct" hidden></div>
+  <p class="mute" id="meWhere" style="margin:0;font-size:12px">この設定はこのブラウザに保存されます。</p>
   <div class="acts"><span class="sp"></span><button class="ghost" value="cancel">やめる</button><button type="button" class="pri" id="meOk">保存</button></div>
 </form></dialog>
 
@@ -623,9 +625,11 @@ const DB=(()=>{
   leave(cid){if(fb)fb.ref(base+'presence/'+cid).remove();else if(this.mode!=='firebase')localWrite({['presence/'+cid]:null})}
  }})();
 function loadScript(src){return new Promise((ok,ng)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ng;document.head.append(s)})}
-async function loadFirebase(){if(window.firebase&&firebase.database)return;const v='10.12.2';
- try{await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-database-compat.js`)}
- catch(e){await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${v}/firebase-app-compat.js`);await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${v}/firebase-database-compat.js`)}}
+let fbLoading=null;async function loadFirebase(){if(window.firebase&&firebase.database&&firebase.auth)return;if(fbLoading)return fbLoading;fbLoading=loadFirebase0();try{await fbLoading}finally{fbLoading=null}}
+async function loadFirebase0(){const v='10.12.2';
+ if(!(window.firebase&&firebase.database))try{await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-database-compat.js`)}
+ catch(e){await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${v}/firebase-app-compat.js`);await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${v}/firebase-database-compat.js`)}
+ if(!firebase.auth)try{await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-auth-compat.js`)}catch(e){try{await loadScript(`https://cdn.jsdelivr.net/npm/firebase@${v}/firebase-auth-compat.js`)}catch(e2){console.warn('auth',e2)}}}
 
 /* ---------- 組み込みタイル（色とかたちで描く。素材画像は使わない） ---------- */
 const S=32;
@@ -708,7 +712,7 @@ function drawNpc(g,t){const[,b,h]=NPC[t]||NPC.villager;shadow(g);
 function drawExit(g){R(g,'rgba(255,92,141,.28)',0,0,S,S);g.strokeStyle='#ff5c8d';g.lineWidth=2;g.setLineDash([4,3]);g.strokeRect(2,2,28,28);g.setLineDash([]);T(g,'#ff5c8d',[8,13,18,13,18,8,26,16,18,24,18,19,8,19])}
 
 /* ---------- 状態 ---------- */
-const st={projName:'',ws:'',cid:'',chars:new Map(),play:null,uid:(()=>{let u=ls.get('uid','');if(!/^[a-z0-9]{8,16}$/.test(u)){u=rnd(10);ls.set('uid',u)}return u})(),maps:new Map(),scenes:new Map(),tiles:new Map(),cur:null,tool:'pen',sel:'grass',eraseL:'auto',brush:1,zoom:1,ox:40,oy:40,show:{g:1,b:1,d:1,e:1},grid:1,pass:0,cat:'g',undo:[],redo:[],peers:[],hover:null,tab:'parts',sceneF:'all',online:true,
+const st={projName:'',ws:'',cid:'',chars:new Map(),play:null,uid:(()=>{let u=ls.get('uid','');if(!/^[a-z0-9]{8,16}$/.test(u)){u=rnd(10);ls.set('uid',u)}return u})(),maps:new Map(),scenes:new Map(),tiles:new Map(),uids:null,cur:null,tool:'pen',sel:'grass',eraseL:'auto',brush:1,zoom:1,ox:40,oy:40,show:{g:1,b:1,d:1,e:1},grid:1,pass:0,cat:'g',undo:[],redo:[],peers:[],hover:null,tab:'parts',sceneF:'all',online:true,
  me:{avatar:ls.get('avatar',''),name:ls.get('name',''),color:okCol(ls.get('color',''))?ls.get('color'):CCOLS[Math.floor(Math.random()*CCOLS.length)],size:clamp(+ls.get('size',100)||100,60,250)}};
 
 /* ---------- タイル情報と画像 ---------- */
@@ -716,8 +720,8 @@ const CH='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$%&()*
 const isEv=id=>id==='exit'||id==='start'||(typeof id==='string'&&(id.startsWith('npc:')||id.startsWith('ch:')));
 const evImgId=e=>e.kind==='exit'?'exit':e.kind==='start'?'start':e.type==='char'?'ch:'+e.char:'npc:'+e.type;
 const isGrp=id=>typeof id==='string'&&id.startsWith('grp:');
-const mineT=t=>t.uid?t.uid===st.uid:(!!t.by&&t.by===st.me.name);
-const authorKey=t=>t.uid||('n:'+(t.by||''));
+const mineT=t=>t.uid?st.uids.has(t.uid):(!!t.by&&t.by===st.me.name);
+const authorKey=t=>t.uid?(st.uids.has(t.uid)?st.uid:t.uid):('n:'+(t.by||''));
 function grpPieces(g){const r=[];for(const[id,t]of st.tiles)if(t.grp===g)r.push([id,t]);return r}
 function tinfo(id){if(!id)return null;const b=BIM.get(id);if(b)return{n:b.n,l:b.l,p:!!b.p};
  if(id.startsWith('npc:'))return{n:(NPC[id.slice(4)]||NPC.villager)[0],l:'e',p:false};
@@ -968,15 +972,50 @@ function renderPeers(){const box=$('#peers');const now=Date.now();const out=[el(
  for(const p of st.peers){if(now-(p.t||0)>60000)continue;const m=st.maps.get(p.map);out.push(el('span',{class:'av',style:'background:'+(okCol(p.color)?p.color:'#8a8f9c'),title:String(p.name||'だれか')+(m?'：'+m.name+'を編集中':'')},String(p.name||'？').slice(0,1)))}
  box.replaceChildren(...out.slice(0,8))}
 
+st.devUid=st.uid;st.uids=new Set([st.uid]);
+/* ---------- アカウント（Googleでログイン・任意）：PCとスマホで同じ自分にする ---------- */
+const ACCT={u:null,ok:false,busy:false,
+ async start(){if(!window.FIREBASE_CONFIG||this.ok)return;try{await loadFirebase();if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);if(!firebase.auth)return;this.ok=true;
+  firebase.auth().getRedirectResult().catch(e=>acctErr(e));firebase.auth().onAuthStateChanged(u=>this.changed(u))}catch(e){console.warn(e)}renderAcct()},
+ ref(){return this.u?firebase.database().ref('users/'+this.u.uid):null},
+ async changed(u){
+  if(!u){if(this.u){st.uid=st.devUid;st.uids=new Set([st.devUid]);toast('ログアウトしました')}this.u=null;renderAcct();renderPal();return}
+  this.u=u;st.uid=u.uid;st.uids=new Set([u.uid,st.devUid]);renderAcct();renderPal();
+  try{const p=(await this.ref().once('value')).val()||{};
+   const devs={...(p.devs&&typeof p.devs==='object'?p.devs:{}),[st.devUid]:true};st.uids=new Set([u.uid,...Object.keys(devs)]);
+   if(typeof p.name==='string'&&p.name){st.me.name=p.name.slice(0,16);if(okCol(p.color))st.me.color=p.color;if(+p.size)st.me.size=clamp(+p.size,60,250);ls.set('name',st.me.name);ls.set('color',st.me.color);ls.set('size',st.me.size)}
+   else if(!st.me.name&&u.displayName){st.me.name=u.displayName.slice(0,16);ls.set('name',st.me.name)}
+   const rec=mergeRecent(Array.isArray(p.recent)?p.recent:[]);
+   await this.ref().update({name:st.me.name||'',color:st.me.color,size:st.me.size,devs,recent:rec,at:Date.now()});
+   if(this.first)toast('ログインしました。この端末の自分と、アカウントの自分をひとつにしました');this.first=0}
+  catch(e){console.warn(e);toast('アカウントの設定を読み込めませんでした（Firebaseのルールを確認してね）')}
+  renderAcct();renderPal();renderPeers();sendPresence();if($('#dMe').open&&meTmp){meTmp={...meTmp,name:st.me.name,color:st.me.color,size:st.me.size};$('#meName').value=meTmp.name;$('#meCol').value=meTmp.color;$('#meSz').value=meTmp.size;$('#meSzT').textContent=meTmp.size+'%';renderMeCols();drawMePv()}},
+ save(o){const r=this.ref();if(r)r.update({...o,at:Date.now()}).catch(e=>console.warn(e))},
+ async login(){if(this.busy)return;this.busy=true;try{await this.start();if(!this.ok){toast('ログインの準備ができませんでした。通信を確認してね');return}
+  const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});this.first=1;
+  try{await firebase.auth().signInWithPopup(pr)}catch(e){if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'))await firebase.auth().signInWithRedirect(pr);else throw e}}
+  catch(e){acctErr(e)}finally{this.busy=false;renderAcct()}},
+ async logout(){try{await firebase.auth().signOut()}catch(e){console.warn(e)}}};
+function acctErr(e){const c=e&&e.code||'';if(!c||c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'||c==='auth/user-cancelled')return;
+ toast(c==='auth/unauthorized-domain'?'ログインできません：Firebaseの「承認済みドメイン」に '+location.hostname+' を追加してね':c==='auth/operation-not-allowed'?'ログインできません：FirebaseでGoogleログインを有効にしてね':c==='auth/network-request-failed'?'通信できなかったので、ログインできませんでした':'ログインできませんでした（'+c+'）')}
+function mergeRecent(remote){let loc=[];try{loc=JSON.parse(ls.get('recent','[]'))}catch(e){}const out=[],seen=new Set();for(const r of[...loc,...remote])if(r&&typeof r.ws==='string'&&/^[a-z0-9]{6,32}$/.test(r.ws)&&!seen.has(r.ws)){seen.add(r.ws);out.push({ws:r.ws,name:String(r.name||r.ws).slice(0,40)})}const a=out.slice(0,8);ls.set('recent',JSON.stringify(a));return a}
+function renderAcct(){const box=$('#meAcct');if(!box)return;box.hidden=!window.FIREBASE_CONFIG;const u=ACCT.u;
+ $('#meWhere').textContent=u?'この設定はアカウントに保存され、ログインしたどの端末でも同じになります。':'この設定はこのブラウザに保存されます。';
+ box.replaceChildren(...(u?[el('div',{class:'row'},el('b',{text:'✓ Googleでログイン中'}),el('span',{class:'mute',style:'font-size:12px',text:u.email||''})),
+   el('p',{class:'mute',text:'PCでもスマホでも、名前・色・自分のタイルやキャラ・最近のプロジェクトが同じになります。'}),
+   el('div',{class:'row'},el('button',{type:'button',class:'ghost',onclick:()=>ACCT.logout()},'ログアウト'))]
+  :[el('div',{class:'row'},el('button',{type:'button',class:'ghost gbtn',disabled:ACCT.busy,onclick:()=>ACCT.login()},el('i'),'Googleでログイン')),
+   el('p',{class:'mute',text:'ログインすると、PCとスマホで同じ自分になります（名前・色・自分のタイルやキャラ・最近のプロジェクト）。ログインしなくても、今までどおり使えます。'})]))}
+
 /* ---------- 自分の設定 ---------- */
 let meTmp=null;
-function openMe(){meTmp={...st.me};$('#meAv').replaceChildren(el('option',{value:''},'なし（素体で歩く）'),...charOpts());$('#meAv').value=st.me.avatar&&st.chars.has(st.me.avatar)?'ch:'+st.me.avatar:'';$('#meName').value=meTmp.name;$('#meCol').value=meTmp.color;$('#meSz').value=meTmp.size;$('#meSzT').textContent=meTmp.size+'%';renderMeCols();$('#dMe').showModal();drawMePv()}
+function openMe(){meTmp={...st.me};$('#meAv').replaceChildren(el('option',{value:''},'なし（素体で歩く）'),...charOpts());$('#meAv').value=st.me.avatar&&st.chars.has(st.me.avatar)?'ch:'+st.me.avatar:'';$('#meName').value=meTmp.name;$('#meCol').value=meTmp.color;$('#meSz').value=meTmp.size;$('#meSzT').textContent=meTmp.size+'%';renderMeCols();renderAcct();$('#dMe').showModal();drawMePv()}
 function renderMeCols(){$('#meCols').replaceChildren(...CCOLS.map(c=>el('button',{type:'button',style:'background:'+c,class:meTmp.color===c?'on':'',onclick:()=>{meTmp.color=c;$('#meCol').value=c;renderMeCols();drawMePv()}})))}
 function drawMePv(){const c=$('#mePv'),r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);drawCursor(g,30,18,meTmp.color,meTmp.name||'名無し',meTmp.size)}
 $('#meName').oninput=e=>{meTmp.name=e.target.value.trim();drawMePv()};
 $('#meCol').oninput=e=>{meTmp.color=e.target.value;renderMeCols();drawMePv()};
 $('#meSz').oninput=e=>{meTmp.size=+e.target.value;$('#meSzT').textContent=meTmp.size+'%';drawMePv()};
-$('#meOk').onclick=()=>{const av=$('#meAv').value;st.me={avatar:av.startsWith('ch:')?av.slice(3):'',name:(meTmp.name||'').slice(0,16),color:okCol(meTmp.color)?meTmp.color:'#ff5c8d',size:clamp(meTmp.size,60,250)};ls.set('name',st.me.name);ls.set('color',st.me.color);ls.set('size',st.me.size);ls.set('avatar',st.me.avatar);$('#dMe').close();renderPeers();renderPal();sendPresence();toast('設定を保存しました')};
+$('#meOk').onclick=()=>{const av=$('#meAv').value;st.me={avatar:av.startsWith('ch:')?av.slice(3):'',name:(meTmp.name||'').slice(0,16),color:okCol(meTmp.color)?meTmp.color:'#ff5c8d',size:clamp(meTmp.size,60,250)};ls.set('name',st.me.name);ls.set('color',st.me.color);ls.set('size',st.me.size);ls.set('avatar',st.me.avatar);ACCT.save({name:st.me.name,color:st.me.color,size:st.me.size});$('#dMe').close();renderPeers();renderPal();sendPresence();toast('設定を保存しました')};
 
 /* ---------- シーンのダイアログ ---------- */
 let sceneDlgId=null,sCol=SCOLS[0],sDelArm=0;
@@ -1395,7 +1434,7 @@ $('#pjOk').onclick=()=>{const n=$('#pjInput').value.trim().slice(0,40);if(!n)ret
 function setProjName(n){st.projName=n;$('#hProjName').textContent=n;$('#hProj').hidden=!n;$('#pjName').textContent=n||'—';updUI()}
 async function boot(){
  if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
- renderPal();setTool('pen');updZoom();
+ renderPal();setTool('pen');updZoom();ACCT.start();
  if(!window.FIREBASE_CONFIG){const b=$('#banner');b.hidden=false;b.textContent='いまは「このブラウザだけに保存」モードです（Firebaseを設定するとリンクで共同編集できます）'}
  const q=new URLSearchParams(location.search);const ws=(q.get('ws')||'').toLowerCase();
  if(!/^[a-z0-9]{6,32}$/.test(ws)){status('local','プロジェクトを選んでね');landing();return}
@@ -1415,7 +1454,7 @@ async function boot(){
  const chUp=(k,v)=>{if(validChar(v)){st.chars.set(k,v);charInval(k);renderPalSoon();need()}};
  DB.listen('chars',{added:chUp,changed:chUp,removed:k=>{st.chars.delete(k);charInval(k);renderPalSoon();need()}});
  DB.listen('presence',{value:v=>{const a=[];if(v&&typeof v==='object')for(const[k,p]of Object.entries(v))if(k!==st.cid&&p&&typeof p==='object')a.push(p);st.peers=a;renderPeers();need()}});
- DB.listen('meta',{value:v=>{setProjName(v&&typeof v.name==='string'?v.name.slice(0,40):'');try{const r=JSON.parse(ls.get('recent','[]')).filter(x=>x.ws!==ws);r.unshift({ws,name:(v&&v.name)||ws});ls.set('recent',JSON.stringify(r.slice(0,8)))}catch(e){}}});
+ DB.listen('meta',{value:v=>{setProjName(v&&typeof v.name==='string'?v.name.slice(0,40):'');try{const r=JSON.parse(ls.get('recent','[]')).filter(x=>x.ws!==ws);r.unshift({ws,name:(v&&v.name)||ws});ls.set('recent',JSON.stringify(r.slice(0,8)));ACCT.save({recent:r.slice(0,8)})}catch(e){}}});
  addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(st.maps.has(h)&&(!st.cur||st.cur.id!==h))openMap(h)});
  renderPeers();sendPresence();if(!st.me.name)setTimeout(openMe,400)}
 boot();

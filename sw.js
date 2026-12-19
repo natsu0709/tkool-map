@@ -1,7 +1,7 @@
 /* マップ配置ツール：オフラインでも開けるように、ページと部品をこの端末にとっておく */
-const V='tkool-map-v1';
+const V='tkool-map-v2';
 const FB='10.12.2';
-const CORE=['./',`https://www.gstatic.com/firebasejs/${FB}/firebase-app-compat.js`,`https://www.gstatic.com/firebasejs/${FB}/firebase-database-compat.js`];
+const CORE=['./',`https://www.gstatic.com/firebasejs/${FB}/firebase-app-compat.js`,`https://www.gstatic.com/firebasejs/${FB}/firebase-database-compat.js`,`https://www.gstatic.com/firebasejs/${FB}/firebase-auth-compat.js`];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>Promise.all(CORE.map(u=>c.add(u).catch(()=>{})))))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==V)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
