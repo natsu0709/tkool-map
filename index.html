@@ -943,7 +943,7 @@ function renderPal(){const cats=$('#cats');cats.replaceChildren(...CATS.map(([k,
 function selectTile(id){st.sel=id;if(isMob())setTimeout(closeSheet,120);if(['eraser','picker','select','hand'].includes(st.tool))setTool('pen');for(const b of $$('#pal .tile[data-id]'))b.classList.toggle('on',b.dataset.id===id);renderSel();need()}
 function renderSel(){const id=st.sel,t=tinfo(id);if(!t)return;{const c=$('#selThumb'),g=c.getContext('2d');g.clearRect(0,0,32,32);g.imageSmoothingEnabled=false;g.drawImage(thumb(id,32),0,0)}const box=$('#selbox');const acts=el('div',{style:'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap'});
  const gid=isGrp(id)?id:(t.grp?'grp:'+t.grp:null);
- if(t.ch){const cid=id.slice(3);if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid)},'キャラを編集'));else acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid,true)},'これを元に描く'));acts.append(el('button',{class:'sbtn',onclick:()=>{st.me.avatar=cid;ls.set('avatar',cid);sendPresence();toast('「'+t.n+'」を自分のアバターにしました')}},st.me.avatar===cid?'✓ 自分のアバター':'自分のアバターにする'))}
+ if(t.ch){const cid=id.slice(3);if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid)},'キャラを編集'));else acts.append(el('button',{class:'sbtn',onclick:()=>charOpen(cid,true)},'これを元に描く'));acts.append(el('button',{class:'sbtn',onclick:()=>{st.me.avatar=cid;ls.set('avatar',cid);sendPresence();toast('「'+t.n+'」を自分のアバターにしました')}},st.me.avatar===cid?'✓ 自分のアバター':'自分のアバターにする'));acts.append(el('button',{class:'sbtn',style:'color:#e0436b',onclick:e=>charDel(cid,e.currentTarget)},'削除'))}
  else if(gid){if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(gid)},'大きな絵を編集'));acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(gid,null,true)},'これを元に描く'))}
  else if(t.c){if(t.mine)acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(id)},'ドット絵を編集'));acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(id,null,true)},'これを元に描く'))}
  else if(t.l!=='e')acts.append(el('button',{class:'sbtn',onclick:()=>peOpen(null,id)},'これを元に描く'));
@@ -1228,6 +1228,13 @@ function charFrames(id){const k='chf:'+id;let f=cache.get(k);if(f)return f;let L
  else{const c=st.chars.get(id);if(!c)return null;mir=c.mirror!==false;hip=int(c.hip,8,48)?c.hip:34;L={};for(const d of CDIRS){L[d]={};const o=c.dirs[d]||{};for(const[l]of CLAY)if(o[l])L[d][l]=decLayer(o[l])}
   if(mir&&c.rp)P=L.right;}
  f=buildFrames(L,mir,hip,P);cache.set(k,f);return f}
+/* 描いたキャラの削除（整理用。だれが描いたキャラでも消せる。2回押しで確定） */
+async function charDel(cid,b){const c=st.chars.get(cid);if(!c)return;
+ if(!b.dataset.arm){let n=0;try{const ev=await DB.once('events')||{};for(const m of Object.values(ev))for(const e of Object.values(m||{}))if(e&&e.type==='char'&&e.char===cid)n++}catch(e){}
+  b.dataset.arm=1;b.textContent=n?`本当に削除する？（マップに${n}人置いてあります）`:'本当に削除する？';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='削除'}},4000);return}
+ try{await DB.update({['chars/'+cid]:null})}catch(e){return toast('削除できませんでした')}
+ st.chars.delete(cid);charInval(cid);if(st.sel==='ch:'+cid)st.sel='start';if(st.me.avatar===cid){st.me.avatar='';ls.set('avatar','');sendPresence()}
+ renderPal();need();toast(`「${c.name||'名前なし'}」を削除しました`)}
 function charInval(id){cache.delete('chf:'+id);cache.delete('ch:'+id)}
 /* キャラエディタ（ドット絵エディタを使い回す） */
 function charOpen(id,copy){const c=id&&st.chars.get(id);const ch={id:c&&!copy?id:null,kind:c?c.kind||'player':'player',base:c&&c.base?{...c.base}:{type:'chibi',skin:SKINS[1]},hip:c&&int(c.hip,8,48)?c.hip:34,mirror:c?c.mirror!==false:true,solo:false,P:{},dir:'down',layer:'cloth',vis:{body:1,cloth:1,face:1,hair:1,extra:1},L:{},cv:{},af:0,onion:{on:true,dir:'auto',al:35}};
